@@ -66,6 +66,10 @@ BUNDLE_ID=com.sarhan.Perch Scripts/build-app.sh   # → build/Peeko.app
 Make it small, medium or large, black or **Glass**, springy or calm, or stretch Home across the
 top with **Elongated**. No notch on your Mac or second screen? You still get one, or a floating **Pill**.
 
+## Demo Video
+
+Youtube Link: https://youtu.be/vpIL58MpEfY
+
 ## Install it
 
 You need a Mac with macOS 14 (Sonoma) or newer and **Xcode 16 or newer** (free on the App Store).
