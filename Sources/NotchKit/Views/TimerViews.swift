@@ -135,6 +135,32 @@ extension TimerPanelMode {
 
 // MARK: Panel
 
+/// "50 min today · 3 days" under the Pomodoro length, once there's something to count.
+private struct FocusToday: View {
+    let log: FocusLog
+    @Environment(\.notchScale) private var s
+
+    var body: some View {
+        let minutes = log.minutes(on: .now)
+        let streak = log.streak(on: .now)
+        if minutes > 0 || streak > 1 {
+            HStack(spacing: 3 * s) {
+                if streak > 1 {
+                    Image(systemName: "flame.fill").foregroundStyle(NotchColor.orange)
+                    Text("\(streak) days")
+                }
+                if minutes > 0 {
+                    Text(streak > 1 ? "· \(minutes) min today" : "\(minutes) min today")
+                }
+            }
+            .font(.system(size: 10 * s, weight: .semibold))
+            .foregroundStyle(NotchColor.secondaryText)
+            .fixedSize()
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
 /// Pick a mode, slide the ruler, press Start.
 struct TimerPanelBody: View {
     @Bindable var model: IslandModel
@@ -182,6 +208,7 @@ struct TimerPanelBody: View {
                             .font(.system(size: 10 * s, weight: .medium))
                             .foregroundStyle(NotchColor.secondaryText)
                             .fixedSize()
+                        FocusToday(log: model.settings.focusLog)
                     }
                 }
                 .frame(minWidth: 116 * s, alignment: .trailing)

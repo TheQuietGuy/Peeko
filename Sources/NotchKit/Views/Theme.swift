@@ -32,6 +32,16 @@ enum BrutalPalette {
     static let shadowOffset: CGFloat = 5
 }
 
+extension View {
+    /// The card look: a faint fill, or on Brutal an opaque face with a hard edge on an offset
+    /// plate (opaque, so the plate doesn't show through).
+    func notchCard(_ shape: some InsettableShape, brutal: Bool, fill: Color = Color.white.opacity(0.07), scale s: CGFloat) -> some View {
+        background(shape.fill(brutal ? Color(white: 0.09) : fill))
+            .overlay { if brutal { shape.strokeBorder(BrutalPalette.edge.opacity(0.9), lineWidth: BrutalPalette.edgeWidth) } }
+            .background { if brutal { shape.fill(BrutalPalette.shadow).offset(x: 3 * s, y: 3 * s) } }
+    }
+}
+
 private struct BrutalKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -104,9 +114,7 @@ enum Motion {
         // About 0.2 bounce: lively but never wobbly, the range Apple calls brisk to playful and
         // what the best notch apps settle on. Springy adds more; Calm takes it away.
         switch presentation {
-        case .hidden:
-            return spring(0.34, 0.76, style)
-        case .idle, .compact:
+        case .idle, .compact, .hidden:
             return spring(0.4, 0.76, style)
         case .alert:
             return spring(0.38, 0.74, style)

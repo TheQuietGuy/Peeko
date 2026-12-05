@@ -43,7 +43,6 @@ public final class StatsService {
     static let interval: TimeInterval = 2
     /// Asked for once: every `mach_host_self()` call hands out a port right that must be released.
     private static let host = mach_host_self()
-    private static let pageSize = UInt64(getpagesize())
     private static let memoryTotal = ProcessInfo.processInfo.physicalMemory
 
     public init() {
@@ -116,8 +115,10 @@ public final class StatsService {
             }
             lastTicks = ticks
         }
-        if let memory = Self.memoryUsed() {
-            next.memoryUsed = memory
+        // One read for both the total and, when detailed, its breakdown.
+        let memory = SystemReaders.memoryBreakdown()
+        if let memory {
+            next.memoryUsed = memory.app + memory.wired + memory.compressed
         }
         next.memoryPressure = Self.memoryPressure()
         next.memoryTotal = Self.memoryTotal
@@ -136,14 +137,14 @@ public final class StatsService {
             lastDiskCheck = now
         }
         if detailed {
-            sampleDetails(now: now, split: split, networkIn: next.networkIn, networkOut: next.networkOut)
+            sampleDetails(now: now, split: split, memory: memory, networkIn: next.networkIn, networkOut: next.networkOut)
         }
         if next != snapshot { snapshot = next }
         if measuredChange, !hasReading { hasReading = true }
     }
 
     /// Everything the panel shows beyond the notch's two numbers.
-    private func sampleDetails(now: Date, split: (user: Double, system: Double)?, networkIn: Double, networkOut: Double) {
+    private func sampleDetails(now: Date, split: (user: Double, system: Double)?, memory: (app: UInt64, wired: UInt64, compressed: UInt64)?, networkIn: Double, networkOut: Double) {
         var next = details
         if let split {
             next.cpuUser = split.user
@@ -157,7 +158,7 @@ public final class StatsService {
         }
         next.loadAverage = SystemReaders.loadAverage()
         next.swapUsed = SystemReaders.swapUsed()
-        if let memory = SystemReaders.memoryBreakdown() {
+        if let memory {
             next.memoryApp = memory.app
             next.memoryWired = memory.wired
             next.memoryCompressed = memory.compressed
@@ -177,12 +178,13 @@ public final class StatsService {
         }
         let times = SystemReaders.processTimes()
         if let last = lastProcesses {
-            let top = StatsMath.topProcesses(old: last.times, new: times, names: [:], seconds: now.timeIntervalSince(last.at))
-            next.topProcesses = top.map { load in
+            // More than shown, so an app's helpers can be added up before picking the top four.
+            let top = StatsMath.topProcesses(old: last.times, new: times, names: [:], seconds: now.timeIntervalSince(last.at), limit: 12)
+            next.topProcesses = StatsMath.byApp(top.map { load in
                 var load = load
                 load.name = SystemReaders.processName(load.pid)
                 return load
-            }
+            })
         }
         lastProcesses = (times, now)
         if lastNetwork != nil {
@@ -209,22 +211,6 @@ public final class StatsService {
             idle: UInt64(info.cpu_ticks.2),
             nice: UInt64(info.cpu_ticks.3)
         )
-    }
-
-    /// App memory (anonymous pages that can't be purged), wired and compressed, like the
-    /// "Memory Used" figure in Activity Monitor.
-    private static func memoryUsed() -> UInt64? {
-        var info = vm_statistics64()
-        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.stride / MemoryLayout<integer_t>.stride)
-        let result = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                host_statistics64(host, HOST_VM_INFO64, $0, &count)
-            }
-        }
-        guard result == KERN_SUCCESS else { return nil }
-        let page = pageSize
-        let app = UInt64(info.internal_page_count) - min(UInt64(info.internal_page_count), UInt64(info.purgeable_count))
-        return (app + UInt64(info.wire_count) + UInt64(info.compressor_page_count)) * page
     }
 
     /// Total bytes in and out across the network interfaces that are up, loopback excluded.

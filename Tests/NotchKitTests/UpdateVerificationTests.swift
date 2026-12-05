@@ -111,3 +111,45 @@ struct AutomaticUpdateDecisionTests {
         #expect(!Updater.shouldInstallAutomatically(enabled: true, userInitiated: false, canInstall: false))
     }
 }
+
+@Suite("Update swap")
+struct UpdateSwapTests {
+    /// Runs the swap script on a folder holding Peeko.app ("old") and New.app ("new").
+    private func swap(_ prepare: (URL) throws -> Void = { _ in }) throws -> (installed: String?, leftover: Bool) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let app = folder.appendingPathComponent("Peeko.app"), staged = folder.appendingPathComponent("New.app")
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: staged, withIntermediateDirectories: true)
+        try "old".write(to: app.appendingPathComponent("v"), atomically: true, encoding: .utf8)
+        try "new".write(to: staged.appendingPathComponent("v"), atomically: true, encoding: .utf8)
+        try prepare(folder)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", Updater.swapScript, "sh", "999999", app.path, staged.path, "/usr/bin/true"]
+        try process.run()
+        process.waitUntilExit()
+        return (try? String(contentsOf: app.appendingPathComponent("v"), encoding: .utf8),
+                FileManager.default.fileExists(atPath: app.path + ".old"))
+    }
+
+    @Test func installsTheNewCopy() throws {
+        let result = try swap()
+        #expect(result.installed == "new")
+        #expect(!result.leftover)
+    }
+
+    @Test func keepsTheOldCopyWhenTheNewOneIsMissing() throws {
+        let result = try swap { try FileManager.default.removeItem(at: $0.appendingPathComponent("New.app")) }
+        #expect(result.installed == "old")
+    }
+
+    @Test func keepsTheOldCopyWhenItCantBeMoved() throws {
+        // A folder that can't be written to: the first step fails, and the app must survive it.
+        let result = try swap { try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: $0.path) }
+        #expect(result.installed == "old")
+    }
+}

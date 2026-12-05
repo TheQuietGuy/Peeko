@@ -26,11 +26,6 @@ public final class Updater {
     /// True while relaunching would cut something off (a request waiting for Allow, a timer, a
     /// call). An automatic install then waits for a later check.
     @ObservationIgnored public var isBusy: () -> Bool = { false }
-    /// An install is starting; true when the updater started it by itself.
-    @ObservationIgnored public var onInstallStarting: ((_ automatically: Bool) -> Void)?
-    /// An install failed: at which step ("download", which includes checking the signature, or
-    /// "install") and what kind of error, like "URLError". Nothing else about it.
-    @ObservationIgnored public var onInstallFailed: ((_ step: String, _ error: String) -> Void)?
     /// Called once per new version found by an automatic check.
     @ObservationIgnored public var onAvailable: ((ReleaseInfo) -> Void)?
 
@@ -161,10 +156,8 @@ public final class Updater {
             return
         }
         state = .installing
-        onInstallStarting?(automatically)
         Task { [weak self] in
             guard let self else { return }
-            var step = "download"
             do {
                 guard let publicKey = Bundle.main.object(forInfoDictionaryKey: "DNUpdatePublicKey") as? String,
                       let identifier = Bundle.main.bundleIdentifier,
@@ -172,11 +165,9 @@ public final class Updater {
                     throw UpdateError.unreadable
                 }
                 let staged = try await Self.download(release, publicKey: publicKey, bundleIdentifier: identifier)
-                step = "install"
                 try Self.relaunch(replacing: destination, with: staged)
             } catch {
                 self.log.error("Update failed: \(error.localizedDescription, privacy: .public)")
-                self.onInstallFailed?(step, String(describing: type(of: error)))
                 self.state = .failed(String(localized: "The update couldn't be installed. You can download it from GitHub instead."))
             }
         }
@@ -309,16 +300,21 @@ public final class Updater {
         }
     }
 
+    /// Waits for process $1 to quit, puts the app at $3 in place of $2 and opens it with $4. The
+    /// old copy stays until the new one is fully in place, and comes back if copying fails.
+    nonisolated static let swapScript = """
+    while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
+    rm -rf "$2.old"
+    mv "$2" "$2.old" || { "$4" "$2"; exit 1; }
+    if /usr/bin/ditto "$3" "$2"; then rm -rf "$2.old"; else rm -rf "$2"; mv "$2.old" "$2"; fi
+    "$4" "$2"
+    """
+
     /// Hands over to a small script that waits for this app to quit, swaps the bundle and reopens it.
     static func relaunch(replacing destination: URL, with staged: URL) throws {
-        let script = """
-        while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
-        rm -rf "$2.old" && mv "$2" "$2.old" && /usr/bin/ditto "$3" "$2" && rm -rf "$2.old" || { rm -rf "$2"; mv "$2.old" "$2"; }
-        /usr/bin/open "$2"
-        """
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", script, "sh", String(ProcessInfo.processInfo.processIdentifier), destination.path, staged.path]
+        process.arguments = ["-c", swapScript, "sh", String(ProcessInfo.processInfo.processIdentifier), destination.path, staged.path, "/usr/bin/open"]
         try process.run()
         NSApp.terminate(nil)
     }

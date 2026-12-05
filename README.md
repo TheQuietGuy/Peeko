@@ -24,10 +24,13 @@ Shandilya and Pritam Biswas, and keeps everything it does. New in Peeko:
 - **Pip**, the notch companion (Settings › Appearance › Pip on the notch)
 - **Customisable Home**: pick and order its widgets
 - **Weather**, a small Weather app in the notch (⌃⌥H)
-- **Lyrics** in time with the song, under the notch, and **six live music bars** that follow the real sound
+- **Lyrics** in time with the song, under the notch (from LRCLIB, or Spotify if you sign in), and **six live music bars** that follow the real sound
+- **A lyrics page**: several lines at once, filling in as they're sung, click a line to jump there, fix timing that runs early or late, hide wrong lyrics, romanised or translated lyrics, and lyric cards to share
 - **The song colours the notch**: a glow on Black, tinted Liquid Glass, Brutal's hard shadow
 - **Colour Picker** (⌃⌥X): pick any colour on screen, copy it as HEX, RGB, HSL or SwiftUI
 - **Countdowns** (⌃⌥Y): days left to exams, deadlines and trips
+- **Focus streaks**: Pomodoro counts today's focus minutes and the days in a row
+- **peeko:// links** for scripts, Shortcuts and Raycast: `open -g "peeko://timer?minutes=10"`, `peeko://focus`, `peeko://open/countdowns`, or `make && open -g "peeko://done?title=Build"`
 - **Brutal** theme: graphic, like a printed poster: a crisp white outline, a solid offset plate, keys that press down
 - **Dot Matrix** theme: an LED-display look with lit-dot music bars and big numbers, a faint dot grid and a scan-in when it opens
 - **Stats** as its own tab beside Home: CPU per core, GPU, memory breakdown, battery health and power, network with history, the busiest apps

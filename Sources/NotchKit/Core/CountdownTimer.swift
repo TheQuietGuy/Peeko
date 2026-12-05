@@ -104,3 +104,41 @@ public struct CountdownTimer: Equatable, Sendable {
         return true
     }
 }
+
+/// Minutes of finished focus sessions per day, for "today" and the streak of days in a row.
+public struct FocusLog: Equatable, Sendable {
+    /// "yyyy-MM-dd" → minutes. Kept to the last 60 days.
+    public private(set) var days: [String: Int]
+
+    public init(days: [String: Int] = [:]) {
+        self.days = days
+    }
+
+    public mutating func add(minutes: Int, on date: Date, calendar: Calendar = .current) {
+        guard minutes > 0 else { return }
+        days[Self.key(date, calendar), default: 0] += minutes
+        let oldest = Self.key(calendar.date(byAdding: .day, value: -60, to: date) ?? date, calendar)
+        days = days.filter { $0.key > oldest }
+    }
+
+    public func minutes(on date: Date, calendar: Calendar = .current) -> Int {
+        days[Self.key(date, calendar)] ?? 0
+    }
+
+    /// Days in a row with focus, ending today (or yesterday, so it doesn't reset before you start).
+    public func streak(on date: Date, calendar: Calendar = .current) -> Int {
+        var day = minutes(on: date, calendar: calendar) > 0 ? date : calendar.date(byAdding: .day, value: -1, to: date) ?? date
+        var count = 0
+        while minutes(on: day, calendar: calendar) > 0 {
+            count += 1
+            guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { break }
+            day = previous
+        }
+        return count
+    }
+
+    private static func key(_ date: Date, _ calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+}

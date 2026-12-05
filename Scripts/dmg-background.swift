@@ -61,7 +61,7 @@ head.fill()
 // What to do, under the icons.
 let paragraph = NSMutableParagraphStyle()
 paragraph.alignment = .center
-let title = NSAttributedString(string: "Drag Dynamic Ledge into Applications", attributes: [
+let title = NSAttributedString(string: "Drag Peeko into Applications", attributes: [
     .font: NSFont.systemFont(ofSize: 17, weight: .semibold),
     .foregroundColor: NSColor(white: 0.13, alpha: 1),
     .paragraphStyle: paragraph,

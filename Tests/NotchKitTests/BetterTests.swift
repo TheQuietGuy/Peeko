@@ -257,6 +257,16 @@ struct StatsDetailsTests {
         #expect(top.last?.name == "pid 2")
     }
 
+    @Test func helpersCountAsTheirApp() {
+        let loads = [ProcessLoad(pid: 9, name: "Claude Helper (Renderer)", cpu: 0.16),
+                     ProcessLoad(pid: 3, name: "Google Chrome", cpu: 0.38),
+                     ProcessLoad(pid: 8, name: "Claude Helper", cpu: 0.14),
+                     ProcessLoad(pid: 7, name: "Claude", cpu: 0.07)]
+        let apps = StatsMath.byApp(loads)
+        #expect(apps.map(\.name) == ["Google Chrome", "Claude"])
+        #expect(abs((apps.last?.cpu ?? 0) - 0.37) < 0.0001 && apps.last?.pid == 9)
+    }
+
     @Test func labels() {
         #expect(StatsMath.duration(59) == "0m")
         #expect(StatsMath.duration(5 * 3600 + 12 * 60) == "5h 12m")

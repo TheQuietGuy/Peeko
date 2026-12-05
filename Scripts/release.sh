@@ -33,7 +33,7 @@ grep -q "^## \[$VERSION\]" CHANGELOG.md || fail "CHANGELOG.md has no '## [$VERSI
 command -v gh >/dev/null || fail "The GitHub CLI (gh) is needed"
 # Every release is signed with the same certificate, so macOS keeps people's permissions
 # (Accessibility, Camera, Calendar…) across updates. See docs/SHIPPING.md.
-export SIGN_IDENTITY="${SIGN_IDENTITY:-Dynamic Ledge}"
+export SIGN_IDENTITY="${SIGN_IDENTITY:-Perch Local Signing}"
 security find-identity -p codesigning | grep -qF "\"$SIGN_IDENTITY\"" \
     || fail "No '$SIGN_IDENTITY' signing certificate in your keychain. See docs/SHIPPING.md"
 
@@ -50,25 +50,24 @@ awk -v version="$VERSION" '
 cat >> "$NOTES" <<'EOF'
 
 ### Installing
-Download **DynamicNotch.dmg** below, open it and drag Dynamic Ledge into Applications. The first
+Download **DynamicNotch.dmg** below, open it and drag Peeko into Applications. The first
 time you open it, macOS will ask you to confirm in System Settings › Privacy & Security
-(click **Open Anyway**). The [README](https://github.com/shandilyaswagat/dynamic_ledge#installing-it)
+(click **Open Anyway**). The [README](https://github.com/TheQuietGuy/Peeko#installing-it)
 walks through it step by step.
 
 Updating? Just replace the old app in Applications. Your settings are kept.
 EOF
 
-echo "› Releasing Dynamic Ledge $VERSION"
+echo "› Releasing Peeko $VERSION"
 ./Scripts/check.sh
 ./Scripts/make-dmg.sh
 
-swift Scripts/sign-update.swift sign "$UPDATE_SIGNING_KEY_FILE" build/DynamicNotch.dmg "$VERSION" "${BUNDLE_ID:-com.rectircle.DynamicNotch}" "build/ReleaseInfo.plist"
+swift Scripts/sign-update.swift sign "$UPDATE_SIGNING_KEY_FILE" build/DynamicNotch.dmg "$VERSION" "${BUNDLE_ID:-$(cat BUNDLEID)}" "build/ReleaseInfo.plist"
 
-git tag -a "$TAG" -m "Dynamic Ledge $VERSION"
+git tag -a "$TAG" -m "Peeko $VERSION"
 git push origin main "$TAG"
 # Also publish a plain checksum for manual verification and Homebrew.
 SHA="$(shasum -a 256 build/DynamicNotch.dmg | awk '{print $1}')"
 echo "$SHA" > build/DynamicNotch.dmg.sha256
-gh release create "$TAG" build/DynamicNotch.dmg build/DynamicNotch.dmg.sha256 build/DynamicNotch.update.json --title "Dynamic Ledge $VERSION" --notes-file "$NOTES"
+gh release create --repo TheQuietGuy/Peeko "$TAG" build/DynamicNotch.dmg build/DynamicNotch.dmg.sha256 build/DynamicNotch.update.json --title "Peeko $VERSION" --notes-file "$NOTES"
 echo "✓ Released $TAG"
-./Scripts/update-cask.sh "$VERSION" "$SHA" || echo "! Couldn't update the Homebrew cask; run Scripts/update-cask.sh $VERSION $SHA"

@@ -1,9 +1,119 @@
 # Changelog
 
-Every release of Dynamic Ledge (called Dynamic Notch until 1.4.0), newest first. The format follows
+Every release of Peeko (called Perch from 2.0.0 to 2.5.1, Dynamic Ledge before that and Dynamic
+Notch until 1.4.0), newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/): new features bump the middle number, fixes bump the
 last one.
+
+## [2.9.0] - 2026-12-05
+
+### Changed
+- **Busiest apps in Stats count an app once.** Helper processes are added into their app, so
+  "Claude Helper (Renderer)" and "Claude Helper" no longer take two of the four rows.
+- **Brutal cards match.** The music card on Home now has the same white edge and offset plate as
+  the Countdowns and Stats cards.
+
+### Fixed
+- **The date on Home was cut to "Sun 2…"** when the weather sat beside it. It now leaves out the
+  month ("Sun 29") instead.
+- **MacBook Pro with the Dynamic Island.** Peeko no longer draws over Apple's island: on that
+  screen it always uses the pill, floating just below the menu bar. If detection gets it wrong,
+  `defaults write com.sarhan.Perch display.systemIsland -bool YES` (or `NO`) settles it.
+- **Tap outside to close on touch screens.** Tapping another app, or anywhere that takes the
+  keyboard from Peeko, now closes the open notch, like a click does.
+- **Displays rearranged.** When macOS moves screens around after an external monitor connects,
+  the notch places itself again once the arrangement settles.
+- **Less work when nobody's looking.** Pip stops blinking while the notch is hidden for a
+  full-screen app, the display sleeps or the Mac is locked, and the lyric fill runs at 30 frames
+  a second instead of 120 on ProMotion screens.
+
+## [2.8.0] - 2026-11-29
+
+### Added
+- **The lyrics page.** Click the lyric line in the music view to see several lines at once:
+  the line being sung large, filling in as it's sung, the next lines waiting and the last one
+  fading out. Lines scroll up with a spring as the song moves on. Click any line to jump the
+  song there. Instrumental breaks show three dots that light up as the break passes.
+- **Fix lyrics that run early or late.** Beside the lyrics page, − and + move this song's
+  lyrics by a quarter of a second. Peeko remembers it for the song. The … menu beside them holds
+  translation, Latin letters, lyric cards and hiding wrong lyrics.
+- **Wrong lyrics?** One click hides them for that song. Settings › Now Playing shows how many
+  songs are hidden or moved and resets them.
+- **Translated lyrics** (macOS 15 or later, off until you turn it on): songs in another
+  language get a translation under the line being sung, made on your Mac by Apple's Translation.
+  macOS asks to download each language the first time.
+- **Romanised lyrics**: Korean, Chinese and Japanese kana spelled in Latin letters, so you can
+  sing along. Japanese that mixes kanji is left as it is, since its kanji would come out wrong.
+- **Lyric cards**: copy a picture of the line being sung, with the song, its art and colours,
+  ready to paste into a story or a chat.
+- Enhanced LRC files with word stamps time the sweep from them, and `[offset:]` tags are read.
+
+### Changed
+- Lyrics are set in SF Pro, the system font, in every theme, as Apple's own lyrics are. Each
+  theme marks the sung line its own way: it fills with white on Black and Liquid Glass, a white
+  bar runs under it on Brutal, and a single red dot sits beside it on Dot Matrix.
+- Black draws a hairline in the song's colour around the notch while music plays, like iPhone's
+  Dynamic Island.
+- Liquid Glass keeps the song's colour as a light tint, so lyrics stay easy to read.
+- Brutal's offset plate stays monochrome; the song's colour is kept for the key labels.
+
+### Fixed
+- A lyrics file with a malformed time stamp (such as `[nan:00.00]`) could crash Peeko. Anyone
+  can publish lyrics, so such stamps are now ignored.
+- Looser LRCLIB searches could pick a remix or another version of the song. A match now needs
+  the same title once extras like "(feat. …)" and "Remastered" are removed.
+- A song that started while Wi-Fi was coming back never got lyrics; requests now wait for the
+  network.
+- Live music bars kept listening while a timer or Home covered them. They now stop after five
+  seconds out of sight.
+- Skipping songs during an intro could show the next song's title cut off.
+- VoiceOver now reads the lyric line, not just "Lyrics".
+- The release scripts still built and signed the app under the original project's name and
+  bundle id, which installed copies would have refused as an update.
+
+## [2.7.0] - 2026-11-27
+
+### Added
+- **More songs have lyrics.** Before giving up, Peeko now searches LRCLIB again without the
+  extras players add to names ("feat. …", "- 2011 Remaster", "[Official Video]", "Artist -
+  Topic"), then by free text, keeping only results with the same title.
+- **Spotify lyrics (opt-in).** For Spotify songs LRCLIB doesn't have: turn it on in Settings ›
+  Now Playing and sign in to Spotify once, in a Peeko window. Peeko then asks Spotify for the
+  song's lyrics the way its web player does, opening the web player out of sight for a few
+  seconds about once an hour. Spotify doesn't allow this and may break it at any time; turning
+  it off signs you out.
+- **Focus streaks.** Finished Pomodoro sessions count up: the Pomodoro panel shows today's focus
+  minutes and how many days in a row you've focused.
+- **peeko:// links**, so scripts, Shortcuts and Raycast can drive the notch:
+  `peeko://timer?minutes=10`, `peeko://focus`, `peeko://open/countdowns` (Now Playing, Timer,
+  Stopwatch, Countdowns, Stats or Colour Picker) and
+  `peeko://done?title=Build` (or `&ok=0` for "Build failed"), for example
+  `make && open -g "peeko://done?title=Build"`. Web pages can open links too (after asking),
+  so links can't open the camera, your copies, notes or calendar, change settings, or replace
+  a timer that's running.
+- A setting to turn off the song's colour glow (Settings › Now Playing).
+
+### Performance
+- Clicking anywhere no longer asks the app you clicked about its window. Peeko only does that
+  once the pointer moves with the button held (to catch a document window dragged to the
+  Tray), and stops if the window doesn't follow.
+- The drag watcher ran 20 times a second all day; it now runs only while a mouse button is held.
+- Live music bars stop listening while the notch is hidden for a full-screen app and while the
+  display sleeps, and draw at no more than 30 frames a second.
+- Calendar reloads when events change, after sleep and at midnight, instead of every minute.
+- Pip looks at the pointer when it moves instead of checking twice a second.
+- The media helper checks every minute, not every 5 seconds, while nothing plays.
+- Download spinners animate without rebuilding their view every frame.
+
+### Fixed
+- A failed automatic update could delete the installed app if its first step failed; the old
+  copy now always stays until the new one is in place.
+- A coding assistant's answer could, in a rare race, reach the next request instead of the one
+  you saw. Each request now has its own number for its whole life.
+- The music bars' private sound device showed up in the speaker menu.
+- Clipboard history cut clips at 20,000 characters, so picking a long one pasted only part of
+  it. Clips up to 200,000 characters are now kept whole.
 
 ## [2.6.0] - 2026-11-26
 

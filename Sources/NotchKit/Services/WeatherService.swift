@@ -29,9 +29,9 @@ public final class WeatherService {
     /// Finds the Mac's location; set by the model to `LocationService.currentPlace`.
     @ObservationIgnored public var locate: @MainActor () async -> Result<WeatherAPI.Place, LocationService.Failure> = { .failure(.unavailable) }
 
-    public private(set) var forecast: WeatherForecast?
-    public private(set) var status: Status = .off
-    public private(set) var updatedAt: Date?
+    public internal(set) var forecast: WeatherForecast?
+    public internal(set) var status: Status = .off
+    public internal(set) var updatedAt: Date?
     public var current: WeatherNow? { forecast?.now }
 
     @ObservationIgnored private var source: Source?

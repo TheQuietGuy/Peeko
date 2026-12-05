@@ -166,3 +166,63 @@ struct AgentAnsweredElsewhereTests {
         #expect(await hook.value == AgentDecision.allow.claudeHookOutput)
     }
 }
+
+@Suite("Agent socket")
+struct AgentSocketTests {
+    /// Connects, sends one line and returns the client socket.
+    private func connect(_ path: String, send line: String) -> Int32 {
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: Array(path.utf8) + [0]) }
+        _ = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        }
+        _ = Array((line + "\n").utf8).withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
+        return fd
+    }
+
+    private func answer(on fd: Int32) -> String {
+        var timeout = timeval(tv_sec: 1, tv_usec: 0)
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        var bytes = [UInt8](repeating: 0, count: 64)
+        let count = read(fd, &bytes, bytes.count)
+        return count > 0 ? String(decoding: bytes[..<count], as: UTF8.self) : ""
+    }
+
+    @Test func aLateAnswerNeverReachesTheNextRequest() async throws {
+        let path = "/tmp/peeko-test-\(getpid()).sock"
+        let server = AgentSocketServer(path: path)
+        let received = Received()
+        server.onRequest = { connection, _ in received.add(connection) }
+        try #require(server.start())
+        defer { server.stop() }
+
+        let first = connect(path, send: "a")
+        try await received.wait(for: 1)
+        close(first)  // the first hook goes away; its descriptor is free for the next one
+        try await Task.sleep(for: .milliseconds(100))
+        let second = connect(path, send: "b")
+        try await received.wait(for: 2)
+        defer { close(second) }
+
+        let ids = received.all
+        server.respond(on: ids[0], with: Data("allow".utf8))
+        #expect(answer(on: second) == "", "the answer for the first request must not reach the second")
+        server.respond(on: ids[1], with: Data("deny".utf8))
+        #expect(answer(on: second) == "deny\n")
+    }
+}
+
+private final class Received: @unchecked Sendable {
+    private let lock = NSLock()
+    private var connections: [AgentSocketServer.Connection] = []
+
+    func add(_ connection: AgentSocketServer.Connection) { lock.withLock { connections.append(connection) } }
+    var all: [AgentSocketServer.Connection] { lock.withLock { connections } }
+
+    func wait(for count: Int) async throws {
+        for _ in 0..<50 where all.count < count { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(all.count >= count)
+    }
+}

@@ -77,8 +77,8 @@ public final class CalendarService {
         case limited
     }
 
-    public private(set) var access: Access = .notAsked
-    public private(set) var events: [CalendarEvent] = []
+    public internal(set) var access: Access = .notAsked
+    public internal(set) var events: [CalendarEvent] = []
 
     /// Called when an event is about to start.
     @ObservationIgnored public var onReminder: ((CalendarEvent) -> Void)?
@@ -89,7 +89,6 @@ public final class CalendarService {
     @ObservationIgnored private var grantedThisSession = false
     @ObservationIgnored private var reminded = Set<String>()
     @ObservationIgnored private var reminderTask: Task<Void, Never>?
-    @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var isRunning = false
 
@@ -105,10 +104,13 @@ public final class CalendarService {
         guard !isRunning else { return }
         isRunning = true
         access = currentAccess()
-        // Any store, because the store is replaced once access is granted.
-        observers.append(NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reload() }
-        })
+        // Any store, because the store is replaced once access is granted. The loaded range
+        // moves on at midnight. Labels like "in 12 min" tick in their own views.
+        for name in [Notification.Name.EKEventStoreChanged, .NSCalendarDayChanged] {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.reload() }
+            })
+        }
         observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reload() }
         })
@@ -120,7 +122,6 @@ public final class CalendarService {
         observers.forEach { NotificationCenter.default.removeObserver($0); NSWorkspace.shared.notificationCenter.removeObserver($0) }
         observers.removeAll()
         reminderTask?.cancel()
-        refreshTask?.cancel()
     }
 
     /// Asks for calendar access. Only ever called from a button the user pressed.
@@ -209,7 +210,6 @@ public final class CalendarService {
             events = fresh
         }
         scheduleReminder()
-        scheduleRefresh()
     }
 
     private static func isDeclined(_ event: EKEvent) -> Bool {
@@ -232,16 +232,6 @@ public final class CalendarService {
             self.reminded.insert(next.event.id)
             self.onReminder?(next.event)
             self.scheduleReminder()
-        }
-    }
-
-    /// The "in 12 min" label and the next event roll over as time passes.
-    private func scheduleRefresh() {
-        refreshTask?.cancel()
-        refreshTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(60), tolerance: .seconds(5))
-            guard !Task.isCancelled else { return }
-            self?.reload()
         }
     }
 }

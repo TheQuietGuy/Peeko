@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import SwiftUI
 import os
 
 /// The single source of truth for what the pill shows and how it reacts.
@@ -92,6 +93,21 @@ public final class IslandModel {
     public var isDraggingFromTray = false
     /// A document window is moving, rather than a native pasteboard file drag.
     public var isDocumentWindowDrag = false
+    /// The notch is tucked away (an app is full screen) or the display sleeps: nothing that
+    /// only draws, like the music bars, needs to run.
+    public var isHiddenForFullScreen: Bool { hiddenDisplays.contains(activeDisplayID) }
+    /// Displays whose notch is tucked away for a full-screen app.
+    public var hiddenDisplays: Set<UInt32> = []
+    /// Bumps when the pointer moves (at most four times a second), so Pip looks again.
+    public private(set) var pointerGlance = 0
+    @ObservationIgnored private var barsStopTask: Task<Void, Never>?
+    @ObservationIgnored private var lastPointerGlance = Date.distantPast
+    private var displaysAsleep = false
+    private var screenLocked = false
+    /// Nobody can see the island right now (tucked away for full screen, display asleep, or
+    /// the Mac locked): Pip stops blinking. The Lock Screen notch has its own window, so the
+    /// music bars keep their own rule.
+    public var isOutOfSight: Bool { isHiddenForFullScreen || displaysAsleep || screenLocked }
 
     public typealias DropZone = FileDropDestination
     /// True while the Appearance settings are open, so the pill shows for live preview.
@@ -218,6 +234,17 @@ public final class IslandModel {
             }
         }
         observeMusicBars()
+        let workspace = NSWorkspace.shared.notificationCenter
+        for (name, asleep) in [(NSWorkspace.screensDidSleepNotification, true), (NSWorkspace.screensDidWakeNotification, false)] {
+            workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.displaysAsleep = asleep }
+            }
+        }
+        for (name, locked) in [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)] {
+            DistributedNotificationCenter.default().addObserver(forName: .init(name), object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.screenLocked = locked }
+            }
+        }
     }
 
     public func startServices() {
@@ -378,6 +405,99 @@ public final class IslandModel {
     /// rather than on another app that's playing.
     public var showsLyrics: Bool {
         settings.nowPlayingEnabled && settings.lyricsEnabled && lyrics.current != nil && nowPlaying.selectedSource == nil
+            && !lyricsHidden
+    }
+
+    /// The music view shows the lyrics page (several lines) instead of the controls.
+    public var showsLyricsPage = false
+
+    /// The playing song's lyrics translated, line by line (nil for lines without words), once
+    /// the translation has run for it.
+    public var lyricTranslation: (song: String, lines: [String?])?
+    /// Worked out once per set of lyrics (keyed by the lyrics, which arrive a moment after the song).
+    @ObservationIgnored private var lyricsLanguageCache: (lyrics: SyncedLyrics, code: String?)?
+    @ObservationIgnored private var romanizedCache: (lyrics: SyncedLyrics, lines: [String?])?
+
+    /// The playing song's lyrics are in a language other than yours.
+    public var lyricsLanguage: String? {
+        guard let lyrics = lyrics.current else { return nil }
+        if let cached = lyricsLanguageCache, cached.lyrics == lyrics { return cached.code }
+        let code = LyricsLanguage.detect(lyrics).flatMap { LyricsLanguage.needsTranslation($0) ? $0 : nil }
+        lyricsLanguageCache = (lyrics, code)
+        return code
+    }
+
+    /// The playing song's lines in Latin letters (nil where a line needs none or can't be done).
+    public var romanizedLines: [String?] {
+        guard let lyrics = lyrics.current else { return [] }
+        if let cached = romanizedCache, cached.lyrics == lyrics { return cached.lines }
+        let lines = Romanization.lines(lyrics.lines.map(\.text))
+        romanizedCache = (lyrics, lines)
+        return lines
+    }
+
+    /// Line `index` romanised, when romanisation is on and it has a spelling.
+    public func romanizedLine(_ index: Int) -> String? {
+        guard settings.romanizeLyrics else { return nil }
+        let lines = romanizedLines
+        return lines.indices.contains(index) ? lines[index] : nil
+    }
+
+    /// The translation of line `index` of the playing song, if it has one.
+    public func translatedLine(_ index: Int) -> String? {
+        guard settings.translateLyrics, let translation = lyricTranslation, translation.song == lyricsSongKey,
+              translation.lines.indices.contains(index) else { return nil }
+        return translation.lines[index]
+    }
+
+    /// Names the playing song for its saved lyrics offset and hiding.
+    var lyricsSongKey: String? {
+        guard let info = nowPlaying.info, !info.title.isEmpty else { return nil }
+        return "\(info.title)|\(info.artist)".lowercased()
+    }
+
+    private var lyricsHidden: Bool { lyricsSongKey.map(settings.hiddenLyrics.contains) ?? false }
+
+    /// Seconds to add to the song's position when finding its line: positive shows lines sooner.
+    public var lyricsOffset: Double { lyricsSongKey.flatMap { settings.lyricsOffsets[$0] } ?? 0 }
+
+    /// Lyrics running late or early: moves them for this song, in quarter seconds.
+    public func nudgeLyrics(by seconds: Double) {
+        guard let key = lyricsSongKey else { return }
+        let value = ((lyricsOffset + seconds) * 4).rounded() / 4
+        var offsets = settings.lyricsOffsets
+        offsets[key] = abs(value) < 0.01 ? nil : min(max(value, -10), 10)
+        // A few hundred songs is plenty; drop the oldest-looking entries past that.
+        if offsets.count > 300, let drop = offsets.keys.sorted().first(where: { $0 != key }) { offsets[drop] = nil }
+        settings.lyricsOffsets = offsets
+    }
+
+    /// Copies a picture of the line being sung, with the song and its art, to share. False when
+    /// there's no line right now.
+    @discardableResult
+    public func copyLyricCard() -> Bool {
+        let service = nowPlaying
+        guard let lyrics = lyrics.current, let info = service.info,
+              let elapsed = info.elapsed(at: .now),
+              let index = lyrics.index(at: elapsed + LyricsLine.lead + lyricsOffset) else { return false }
+        // An instrumental break shares the line before it.
+        guard let line = lyrics.lines[...index].last(where: { !$0.text.isEmpty })?.text else { return false }
+        let lineIndex = lyrics.lines[...index].lastIndex(where: { !$0.text.isEmpty }) ?? index
+        let card = LyricCard(line: romanizedLine(lineIndex) ?? line,
+                             title: info.title, artist: info.artist, artwork: service.artwork,
+                             accent: NotchColor.accent(service.accent))
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 2
+        guard let image = renderer.nsImage else { return false }
+        NSPasteboard.general.clearContents()
+        return NSPasteboard.general.writeObjects([image])
+    }
+
+    /// The lyrics are for another song or version: hide them for this one.
+    public func hideLyricsForSong() {
+        guard let key = lyricsSongKey else { return }
+        showsLyricsPage = false
+        settings.hiddenLyrics = Array((settings.hiddenLyrics + [key]).suffix(300))
     }
 
     public var homeHasMedia: Bool {
@@ -474,6 +594,17 @@ public final class IslandModel {
         }
     }
 
+    /// A peeko:// link was opened.
+    public func handle(_ link: PeekoLink) {
+        switch link {
+        // A link never replaces a timer that's already running.
+        case .timer(let minutes): if !timer.isActive { startTimer(TimeInterval(minutes * 60)) }
+        case .focus(let minutes): if !timer.isActive { startSession(.focus, minutes: minutes) }
+        case .done(let title, let succeeded): receive(.shortcut(name: title, succeeded: succeeded))
+        case .open(let item): open(item)
+        }
+    }
+
     /// A tile was clicked or its shortcut pressed.
     public func open(_ item: LauncherItem) {
         switch item {
@@ -524,6 +655,14 @@ public final class IslandModel {
     }
 
     // MARK: Pointer
+
+    /// Pip's eyes follow the pointer anywhere on screen: a few glances a second while it moves,
+    /// none while it rests.
+    public func notePointerMoved() {
+        guard settings.appearance.companion, Date.now.timeIntervalSince(lastPointerGlance) > 0.25 else { return }
+        lastPointerGlance = .now
+        pointerGlance &+= 1
+    }
 
     /// Updates hover state for a pointer position in window coordinates. Returns whether the
     /// window should receive mouse events there.
@@ -1024,6 +1163,9 @@ public final class IslandModel {
     }
 
     private func timerDidFinish() {
+        if let finished = timer.timer, finished.mode == .focus {
+            settings.focusLog.add(minutes: Int((finished.duration / 60).rounded()), on: .now)
+        }
         receive(.timerFinished)
         if settings.timerSound {
             alarm.start()
@@ -1198,8 +1340,10 @@ public final class IslandModel {
     /// Looks up lyrics whenever the song changes (or lyrics are switched on or off).
     private func observeLyrics() {
         let info = nowPlaying.info
-        lyrics.update(for: info, enabled: settings.nowPlayingEnabled && settings.lyricsEnabled)
+        lyrics.update(for: info, enabled: settings.nowPlayingEnabled && settings.lyricsEnabled, spotify: settings.spotifyLyrics)
         withObservationTracking {
+            _ = nowPlaying.info?.bundleIdentifier
+            _ = settings.spotifyLyrics
             _ = nowPlaying.info?.title
             _ = nowPlaying.info?.artist
             _ = nowPlaying.info?.album
@@ -1228,24 +1372,47 @@ public final class IslandModel {
             _ = settings.nowPlayingEnabled
             _ = settings.liveMusicBars
             _ = audioOutput.currentDevice?.id
+            _ = isHiddenForFullScreen
+            _ = displaysAsleep
+            _ = presentation.showsMusic
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.observeMusicBars() }
         }
     }
 
-    /// Listens to the Mac's sound only while Live music bars is on and something is playing.
+    /// Listens to the Mac's sound only while Live music bars is on, something is playing and the
+    /// bars are on screen (music in front, not a timer or Home; not tucked away for a full-screen
+    /// film; not with the display asleep).
     private func syncMusicBars() {
-        let listens = settings.nowPlayingEnabled && settings.liveMusicBars && nowPlaying.info?.isPlaying == true
+        let audible = settings.nowPlayingEnabled && settings.liveMusicBars && nowPlaying.info?.isPlaying == true
+            && !isHiddenForFullScreen && !displaysAsleep
+        let listens = audible && presentation.showsMusic
         if listens, audioTap.isRunning, audioTap.outputDevice != AudioHW.defaultOutputDevice() {
             // Switched to AirPods or speakers: listen through the new output.
             audioTap.stop()
         }
-        if listens, !audioTap.isRunning {
-            if !audioTap.start() { spectrum.reset() }
-        } else if !listens, audioTap.isRunning {
-            audioTap.stop()
-            spectrum.reset()
+        if listens {
+            barsStopTask?.cancel()
+            barsStopTask = nil
+            if !audioTap.isRunning, !audioTap.start() { spectrum.reset() }
+        } else if audioTap.isRunning, !audible {
+            stopMusicBars()
+        } else if audioTap.isRunning, barsStopTask == nil {
+            // Behind a timer or Home: give it a moment, since those often close again at once.
+            barsStopTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled, let self else { return }
+                self.barsStopTask = nil
+                if !self.presentation.showsMusic { self.stopMusicBars() }
+            }
         }
+    }
+
+    private func stopMusicBars() {
+        barsStopTask?.cancel()
+        barsStopTask = nil
+        audioTap.stop()
+        spectrum.reset()
     }
 
     private func observeSettings() {

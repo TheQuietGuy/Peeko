@@ -121,6 +121,22 @@ extension StatsMath {
         return Array(loads.sorted { $0.cpu == $1.cpu ? $0.pid < $1.pid : $0.cpu > $1.cpu }.prefix(limit))
     }
 
+    /// Folds helper processes into their app ("Claude Helper (Renderer)" counts as "Claude"),
+    /// so one app isn't listed several times. Keeps the busiest pid of each app.
+    public static func byApp(_ loads: [ProcessLoad], limit: Int = 4) -> [ProcessLoad] {
+        var apps: [String: ProcessLoad] = [:]
+        for load in loads {
+            let name = load.name.range(of: " Helper").map { String(load.name[..<$0.lowerBound]) } ?? load.name
+            if var app = apps[name] {
+                app.cpu += load.cpu
+                apps[name] = app
+            } else {
+                apps[name] = ProcessLoad(pid: load.pid, name: name, cpu: load.cpu)
+            }
+        }
+        return Array(apps.values.sorted { $0.cpu == $1.cpu ? $0.pid < $1.pid : $0.cpu > $1.cpu }.prefix(limit))
+    }
+
     /// "3d 4h", "5h 12m", "18m".
     public static func duration(_ seconds: TimeInterval) -> String {
         let minutes = Int(max(0, seconds) / 60)

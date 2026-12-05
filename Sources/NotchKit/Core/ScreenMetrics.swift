@@ -7,11 +7,15 @@ public struct ScreenMetrics: Equatable, Sendable {
     /// The camera housing, if the display has one.
     public var notch: CGRect?
     public var menuBarHeight: CGFloat
+    /// True on a screen with Apple's own Dynamic Island (the OLED MacBook Pro). The system owns
+    /// the top centre there, so Peeko floats its pill below the menu bar instead.
+    public var systemIsland: Bool
 
-    public init(size: CGSize, notch: CGRect?, menuBarHeight: CGFloat) {
+    public init(size: CGSize, notch: CGRect?, menuBarHeight: CGFloat, systemIsland: Bool = false) {
         self.size = size
-        self.notch = notch
+        self.notch = systemIsland ? nil : notch
         self.menuBarHeight = menuBarHeight
+        self.systemIsland = systemIsland
     }
 
     public var centerX: CGFloat { notch?.midX ?? size.width / 2 }

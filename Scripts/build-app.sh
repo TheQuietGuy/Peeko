@@ -8,7 +8,7 @@
 #                               default: "-" (ad-hoc, runs only on this Mac)
 #   VERSION=x.y.z               default: the VERSION file
 #   BUILD_NUMBER=n              default: number of commits, so it always goes up
-#   BUNDLE_ID=com.rectircle.DynamicNotch
+#   BUNDLE_ID=com.sarhan.Perch (default: the BUNDLEID file)
 #   UNIVERSAL=1                 build for Apple silicon and Intel
 set -euo pipefail
 
@@ -17,7 +17,7 @@ CONFIG="${CONFIG:-release}"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 VERSION="${VERSION:-$(tr -d '[:space:]' < "$ROOT/VERSION")}"
 BUILD_NUMBER="${BUILD_NUMBER:-$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)}"
-BUNDLE_ID="${BUNDLE_ID:-com.rectircle.DynamicNotch}"
+BUNDLE_ID="${BUNDLE_ID:-$(cat "$(dirname "$0")/../BUNDLEID")}"
 APP="${APP_OUTPUT:-$ROOT/build/Peeko.app}"
 UPDATE_PUBLIC_KEY="$(tr -d '[:space:]' < "$ROOT/Support/UpdatePublicKey.txt")"
 if [[ -n "$UPDATE_PUBLIC_KEY" && ! "$UPDATE_PUBLIC_KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then

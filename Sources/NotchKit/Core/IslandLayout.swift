@@ -202,10 +202,17 @@ public struct LayoutEngine: Equatable, Sendable {
 
     /// True when a display without a notch shows a floating pill, like the Dynamic Island,
     /// instead of a notch of its own.
-    public var isPill: Bool { isVirtualNotch && appearance.externalStyle == .pill }
+    /// Apple's own island always gets the pill: a drawn notch would sit right on top of it.
+    public var isPill: Bool { isVirtualNotch && (appearance.externalStyle == .pill || screen.systemIsland) }
+
+    /// The band at the top Peeko leaves alone: the menu bar, on a screen with Apple's island.
+    private var islandClearance: CGFloat { screen.systemIsland ? screen.menuBarHeight : 0 }
+
+    /// How far the pill floats below the top edge (and below Apple's island, if there is one).
+    var pillTop: CGFloat { IslandMetrics.pillTop + islandClearance }
 
     /// How far everything sits below the top edge: the pill floats, the notch doesn't.
-    private var topOffset: CGFloat { isPill ? IslandMetrics.pillTop : 0 }
+    private var topOffset: CGFloat { isPill ? pillTop : 0 }
 
     /// Thickness of the compact shape.
     public var compactHeight: CGFloat {
@@ -545,7 +552,7 @@ public struct LayoutEngine: Equatable, Sendable {
     /// top edge. Everything inside moves down with it.
     private func floating(_ notchLayout: IslandLayout, for presentation: IslandPresentation) -> IslandLayout {
         var layout = notchLayout
-        let top = IslandMetrics.pillTop
+        let top = pillTop
         layout.pill = layout.pill.insetBy(dx: layout.flare, dy: 0).offsetBy(dx: 0, dy: top)
         layout.flare = 0
         layout.content = layout.content.offsetBy(dx: 0, dy: top)
@@ -577,7 +584,9 @@ public struct LayoutEngine: Equatable, Sendable {
         let notch = notchInWindow
         // Pip's ears look like part of the notch, so they answer the pointer like it.
         let ear = appearance.companion && !isVirtualNotch ? (IslandMetrics.pipEar * scale).rounded() : 0
-        return CGRect(x: notch.minX - 10 - slop - ear, y: 0, width: notch.width + 20 + 2 * (slop + ear), height: topOffset + notch.maxY + 3 + slop)
+        // Apple's island keeps its own taps: the hover spot starts below the menu bar there.
+        return CGRect(x: notch.minX - 10 - slop - ear, y: islandClearance, width: notch.width + 20 + 2 * (slop + ear),
+                      height: topOffset + notch.maxY + 3 + slop - islandClearance)
     }
 
     /// Where the pointer counts as on the second activity's bubble: the bubble and the gap

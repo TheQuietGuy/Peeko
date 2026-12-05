@@ -42,6 +42,9 @@ public final class IslandWindowController {
     /// True while "Hide when an app is full screen" has the panel tucked away.
     private var hiddenForFullScreen = false
     private var fullScreenRecheck: Task<Void, Never>?
+    private var screenRecheck: Task<Void, Never>?
+    /// True while Peeko itself hands the keyboard back, so that isn't taken for a tap elsewhere.
+    private var resigningOnPurpose = false
 
     public init(model: IslandModel, displayID: UInt32? = nil) {
         self.model = model
@@ -68,7 +71,6 @@ public final class IslandWindowController {
         panel.contentView = hostingView
         updateScreen()
         installMonitors()
-        watchDragActivation()
         observeEnvironment()
         observeLayout()
         observeKeyboard()
@@ -85,6 +87,7 @@ public final class IslandWindowController {
     }
 
     public func tearDown() {
+        model.hiddenDisplays.remove(context.id)
         dragActivationTask?.cancel()
         dragActivationTask = nil
         nativeDragTask?.cancel()
@@ -97,6 +100,7 @@ public final class IslandWindowController {
         workspaceObservers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
         workspaceObservers.removeAll()
         fullScreenRecheck?.cancel()
+        screenRecheck?.cancel()
         panel.orderOut(nil)
     }
 
@@ -160,7 +164,9 @@ public final class IslandWindowController {
     }
 
     static var builtIn: NSScreen? {
-        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
+        NSScreen.screens.first { $0.safeAreaInsets.top > 0 }
+            ?? NSScreen.screens.first { ScreenMetrics(screen: $0).systemIsland }
+            ?? NSScreen.screens.first
     }
 
     private func reposition() {
@@ -214,7 +220,9 @@ public final class IslandWindowController {
             panel.acceptsKeyboard = true
         } else {
             if panel.isKeyWindow {
+                resigningOnPurpose = true
                 panel.resignKey()
+                resigningOnPurpose = false
             }
             panel.acceptsKeyboard = false
         }
@@ -235,7 +243,31 @@ public final class IslandWindowController {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.updateScreen() }
+            MainActor.assumeIsolated { self?.screensChanged() }
+        })
+        // Touch Macs: a tap outside the panel never reaches the global monitor, but it does take
+        // the keyboard away from it, or bring another app forward. Either counts as a tap outside.
+        observers.append(NotificationCenter.default.addObserver(
+            forName: NSWindow.didResignKeyNotification,
+            object: panel,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.resigningOnPurpose, self.isActive else { return }
+                self.model.outsideClick()
+            }
+        })
+        workspaceObservers.append(NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
+            MainActor.assumeIsolated {
+                guard let self, self.isActive, !self.isFileDragging,
+                      pid != ProcessInfo.processInfo.processIdentifier else { return }
+                self.model.outsideClick()
+            }
         })
         // Spaces and full-screen changes can reorder windows; keep the panel on top.
         workspaceObservers.append(NSWorkspace.shared.notificationCenter.addObserver(
@@ -252,6 +284,18 @@ public final class IslandWindowController {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateFullScreen() }
         })
+    }
+
+    /// macOS 27.2 can rearrange displays in steps after an external monitor connects, so place
+    /// the window now and again once things have settled.
+    private func screensChanged() {
+        updateScreen()
+        screenRecheck?.cancel()
+        screenRecheck = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            self?.updateScreen()
+        }
     }
 
     /// Brings the panel to the front unless full screen has it tucked away.
@@ -279,6 +323,7 @@ public final class IslandWindowController {
             return
         }
         hiddenForFullScreen = hide
+        if hide { model.hiddenDisplays.insert(context.id) } else { model.hiddenDisplays.remove(context.id) }
         if hide {
             panel.orderOut(nil)
         } else {
@@ -363,6 +408,7 @@ public final class IslandWindowController {
     }
 
     private func pointerChanged() {
+        model.notePointerMoved()
         followPointerIfNeeded()
         // Another screen is in use: this window just mirrors it, unless the pointer arrives here.
         guard isActive || activateIfPointerHere() else {
@@ -397,12 +443,13 @@ public final class IslandWindowController {
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
             if event.type == .leftMouseDown {
                 dragChangeCount = NSPasteboard(name: .drag).changeCount
+                lastIdleDragChangeCount = dragChangeCount
                 cancelDocumentDrag()
                 if model.settings.trayEnabled, (!isLocal || event.window !== panel) {
                     documentGestureStart = NSEvent.mouseLocation
-                    _ = documentWindowDrag.begin(at: NSEvent.mouseLocation)
                     watchDocumentDrag()
                 }
+                watchDragActivation()
             }
             // Clicks in other apps, and in our own Settings window, are outside the notch.
             if !isLocal || event.window !== panel {
@@ -463,18 +510,15 @@ public final class IslandWindowController {
 
     /// Some source applications consume mouse-drag events in a tracking loop. Detect their
     /// pasteboard/held-button state independently, without relying on a global drag callback.
+    /// Runs only while the button is held: every drag starts with a mouse-down.
     private func watchDragActivation() {
+        guard dragActivationTask == nil else { return }
         dragActivationTask = Task { @MainActor [weak self] in
+            defer { self?.dragActivationTask = nil }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(50))
-                guard !Task.isCancelled, let self else { return }
-                guard self.isActive else { continue }
-                let pasteboard = NSPasteboard(name: .drag)
-                guard NSEvent.pressedMouseButtons & 1 != 0 else {
-                    self.lastIdleDragChangeCount = pasteboard.changeCount
-                    continue
-                }
-                guard self.model.acceptsFileDrops, !self.model.isDraggingFromTray else { continue }
+                guard !Task.isCancelled, let self, NSEvent.pressedMouseButtons & 1 != 0 else { return }
+                guard self.isActive, self.model.acceptsFileDrops, !self.model.isDraggingFromTray else { continue }
                 // A press on the notch itself is a click or hold on its buttons, never a document
                 // window being dragged in. The notch doesn't take focus, so the frontmost app
                 // check alone let a long press there show the Tray drop view.
@@ -483,7 +527,6 @@ public final class IslandWindowController {
                     self.dragChangeCount = self.lastIdleDragChangeCount
                     if self.model.settings.trayEnabled {
                         self.documentGestureStart = NSEvent.mouseLocation
-                        _ = self.documentWindowDrag.begin(at: NSEvent.mouseLocation)
                         self.watchDocumentDrag()
                     }
                 }
@@ -497,7 +540,9 @@ public final class IslandWindowController {
     }
 
     private func watchDocumentDrag() {
+        documentDragTask?.cancel()
         documentDragTask = Task { @MainActor [weak self] in
+            var began: Date?
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
                 guard !Task.isCancelled, let self else { return }
@@ -508,7 +553,16 @@ public final class IslandWindowController {
                 let pointerMoved = self.documentGestureStart.map {
                     DocumentDragPolicy.hasMoved(from: $0, to: NSEvent.mouseLocation)
                 } == true
-                let moved = self.documentWindowDrag.hasMoved || (missingAccess && pointerMoved)
+                // Most presses are clicks or text selections: ask the app under the pointer about
+                // its window only once the pointer moves, and give up if the window doesn't follow.
+                // The gesture stays parked until mouse-up, so nothing asks again meanwhile.
+                if !missingAccess, began == nil {
+                    guard pointerMoved else { continue }
+                    began = .now
+                    guard self.documentWindowDrag.begin(at: NSEvent.mouseLocation) else { return }
+                }
+                let moved = missingAccess ? pointerMoved : self.documentWindowDrag.hasMoved
+                if !moved, let began, Date.now.timeIntervalSince(began) > 0.4 { return }
                 self.model.isDocumentWindowDrag = moved
                 self.model.fileDragChanged(isDragging: moved, at: self.windowPoint())
                 let destination: IslandModel.DropZone? = moved && self.documentDropRegion.contains(self.windowPoint()) ? .tray : nil

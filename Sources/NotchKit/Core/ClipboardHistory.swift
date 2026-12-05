@@ -22,8 +22,9 @@ public struct ClipboardHistory: Equatable, Sendable {
     /// Unpinned copies kept; Settings › Home & Widgets › Clipboard.
     public private(set) var limit = Self.capacity
     public static let pinnedCapacity = 20
-    /// Longer copies are kept whole on the pasteboard but cut here, so the history stays small.
-    public static let maximumLength = 20_000
+    /// Longer copies are cut here, so the history stays small. High enough for long logs and
+    /// whole source files: picking a clip pastes what was kept.
+    public static let maximumLength = 200_000
 
     public init(pinned: [Entry] = []) {
         entries = Array(pinned.filter(\.isPinned).prefix(Self.pinnedCapacity))
@@ -105,7 +106,8 @@ public struct ClipboardHistory: Equatable, Sendable {
 
     /// One line for the card: whitespace runs collapsed, so code and lists stay readable.
     public static func preview(_ text: String, limit: Int = 200) -> String {
-        let collapsed = text
+        // Only the start is shown, so only the start is looked at (clips can be very long).
+        let collapsed = text.prefix(limit * 8)
             .split(whereSeparator: { $0.isWhitespace })
             .joined(separator: " ")
         return collapsed.count > limit ? String(collapsed.prefix(limit)) + "…" : collapsed

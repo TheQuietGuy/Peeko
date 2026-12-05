@@ -12,6 +12,17 @@
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>__BUNDLE_ID__</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>Peeko link</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>peeko</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -49,7 +60,7 @@
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Live music bars measure how loud your Mac's sound is so the bars move with the music. Nothing is recorded, saved or sent.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Peeko reads the saved document or web address of the window you drop into Tray.</string>
+	<string>Peeko reads the saved document or web address of the window you drop into Tray, and which song Spotify is playing when Spotify lyrics are on.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Peeko © 2026 Sarhan Alam Khan, based on Dynamic Ledge © 2026 Swagat Shandilya and Pritam Biswas. Free software under the GNU GPL, version 3 or later.</string>
 	<key>NSSupportsAutomaticGraphicsSwitching</key>

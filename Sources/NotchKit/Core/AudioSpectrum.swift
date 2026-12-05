@@ -136,10 +136,6 @@ public final class AudioSpectrumAnalyzer {
         ceilings = Array(repeating: Self.window, count: barCount)
     }
 
-    public func update(samples: [Float], sampleRate: Double = 48000) {
-        update(levels: FFTProcessor.computeBands(samples: samples, sampleRate: sampleRate))
-    }
-
     public func update(levels: [Double], now: Date = Date()) {
         if levels.allSatisfy({ $0 < 0.02 }) {
             let since = silentSince ?? now

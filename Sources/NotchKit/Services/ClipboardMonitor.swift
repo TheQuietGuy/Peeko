@@ -9,7 +9,7 @@ import Observation
 @MainActor
 @Observable
 public final class ClipboardMonitor {
-    public private(set) var history: ClipboardHistory {
+    public internal(set) var history: ClipboardHistory {
         didSet {
             if history.pinned != oldValue.pinned { savePinned() }
         }

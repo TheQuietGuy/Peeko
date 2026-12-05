@@ -172,6 +172,8 @@ final class WaveformBarsView: NSView {
             animation.duration = 1.2 + Double(index) * 0.23
             animation.repeatCount = .infinity
             animation.isRemovedOnCompletion = false
+            // Smooth enough for bars; a ProMotion screen would otherwise redraw them 120 times a second.
+            animation.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
             bar.add(animation, forKey: "level")
         }
         CATransaction.commit()

@@ -113,6 +113,14 @@ extension ScreenMetrics {
         }
         let reservedTop = frame.maxY - screen.visibleFrame.maxY
         let menuBar = reservedTop > 0 ? reservedTop : NSStatusBar.system.thickness + 2
-        self.init(size: frame.size, notch: notch, menuBarHeight: menuBar)
+        let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+        let island = HardwareIsland.detect(
+            builtIn: CGDisplayIsBuiltin(id) != 0,
+            model: HardwareIsland.model,
+            topInset: screen.safeAreaInsets.top,
+            hasSideAreas: screen.auxiliaryTopLeftArea != nil && screen.auxiliaryTopRightArea != nil,
+            override: UserDefaults.standard.object(forKey: HardwareIsland.overrideKey) as? Bool
+        )
+        self.init(size: frame.size, notch: notch, menuBarHeight: menuBar, systemIsland: island)
     }
 }

@@ -140,6 +140,9 @@ static void publish(NSDictionary *info, BOOL isPlaying, int pid, NSString *bundl
     emit(payload);
 }
 
+// Read on bridgeQueue only: whether the last answer said something was playing.
+static BOOL lastPlaying = NO;
+
 static void refreshNow(void) {
     __block NSDictionary *info = nil;
     __block Boolean isPlaying = false;
@@ -177,6 +180,7 @@ static void refreshNow(void) {
     dispatch_group_notify(group, bridgeQueue, ^{
         NSNumber *rate = finiteNumber(info[@"kMRMediaRemoteNowPlayingInfoPlaybackRate"]);
         BOOL playing = isPlaying || (rate != nil && rate.doubleValue > 0);
+        lastPlaying = playing;
         publish(info ?: @{}, playing, pid, bundleIdentifier);
     });
 }
@@ -322,10 +326,14 @@ void notch_media_stream(void *interpreter, void *cv) {
         emit(@{@"type": @"ready"});
         scheduleRefresh();
 
-        // Safety net for players that forget to post notifications.
+        // Safety net for players that forget to post notifications: every 5 s while something
+        // plays, every minute otherwise (each read copies the artwork too).
         dispatch_source_t poll = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, bridgeQueue);
         dispatch_source_set_timer(poll, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), 5 * NSEC_PER_SEC, NSEC_PER_SEC);
+        static int idleTicks = 0;
         dispatch_source_set_event_handler(poll, ^{
+            if (!lastPlaying && ++idleTicks < 12) return;
+            idleTicks = 0;
             refreshNow();
         });
         dispatch_resume(poll);

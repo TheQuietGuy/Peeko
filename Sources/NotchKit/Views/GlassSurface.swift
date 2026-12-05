@@ -88,11 +88,11 @@ struct GlassSurface: View, Animatable {
         if #available(macOS 26.0, *) {
             // Liquid Glass: frosts and brightens what's behind, and bends it at the edges.
             Color.clear
-                .glassEffect(.regular.tint(songColor?.opacity(0.3)), in: pillShape)
+                .glassEffect(.regular.tint(songColor?.opacity(0.28)), in: pillShape)
                 .placed(in: layout.pill)
         } else {
             FrostedGlass(shape: pillShape)
-                .overlay((songColor ?? .clear).opacity(0.18).clipShape(pillShape))
+                .overlay((songColor ?? .clear).opacity(0.08).clipShape(pillShape))
                 .placed(in: layout.pill)
         }
     }

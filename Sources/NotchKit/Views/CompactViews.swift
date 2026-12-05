@@ -29,7 +29,8 @@ struct CompactView: View {
             .padding(.horizontal, edge)
             .frame(width: size.width, height: rowHeight)
             if let lyrics {
-                LyricsLine(lyrics: lyrics, service: model.nowPlaying, size: (11 * sizeScale).rounded())
+                LyricsLine(lyrics: lyrics, service: model.nowPlaying, size: (11 * sizeScale).rounded(),
+                           offset: model.lyricsOffset, romanized: model.settings.romanizeLyrics ? model.romanizedLines : [])
                     .padding(.horizontal, edge + 6)
                     .padding(.bottom, 4 * sizeScale)
                     .frame(width: size.width, height: lyricsHeight)

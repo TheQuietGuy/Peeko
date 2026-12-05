@@ -12,20 +12,31 @@ public final class LyricsService {
 
     @ObservationIgnored private var currentKey: LyricsLookup.Key?
     /// Answers so far, including "none" (nil), so a song isn't asked about twice.
-    @ObservationIgnored private var cache: [LyricsLookup.Key: SyncedLyrics?] = [:]
+    @ObservationIgnored var cache: [LyricsLookup.Key: SyncedLyrics?] = [:]
     @ObservationIgnored private var cacheOrder: [LyricsLookup.Key] = []
     @ObservationIgnored private var lookup: Task<Void, Never>?
     @ObservationIgnored private let session: URLSession
 
     private static let cacheLimit = 100
 
-    public init(session: URLSession = .shared) {
+    public init(session: URLSession = LyricsService.waitingSession) {
         self.session = session
     }
 
-    /// Call when the song changes. Pass nil (or switch lyrics off) to clear.
-    public func update(for info: NowPlayingInfo?, enabled: Bool) {
-        let key = enabled ? info.flatMap(LyricsLookup.Key.init) : nil
+    /// Waits for the network instead of failing at once, so a song that starts as Wi-Fi comes
+    /// back after sleep still gets its lyrics.
+    public static let waitingSession: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.waitsForConnectivity = true
+        configuration.timeoutIntervalForResource = 30
+        return URLSession(configuration: configuration)
+    }()
+
+    /// Call when the song changes. Pass nil (or switch lyrics off) to clear. With `spotify`, a
+    /// song playing in Spotify that LRCLIB doesn't have is looked up on Spotify too.
+    public func update(for info: NowPlayingInfo?, enabled: Bool, spotify: Bool = false) {
+        var key = enabled ? info.flatMap(LyricsLookup.Key.init) : nil
+        key?.spotify = spotify && info?.bundleIdentifier == "com.spotify.client"
         guard key != currentKey else { return }
         currentKey = key
         lookup?.cancel()
@@ -43,7 +54,10 @@ public final class LyricsService {
             // A short wait, so skipping through songs doesn't send a request for each one.
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
-            let found = await Self.fetch(key, session: session)
+            var found = await Self.fetch(key, session: session)
+            if key.spotify, case .some(nil) = found {
+                found = await SpotifyLyrics.shared.lyrics(for: key)
+            }
             guard !Task.isCancelled, let self else { return }
             // A failed request (offline) isn't remembered, so it's tried again next time.
             if case .some(let lyrics) = found { self.remember(lyrics, for: key) }
@@ -62,7 +76,7 @@ public final class LyricsService {
     /// The outer optional is nil when the lookup failed; the inner one when the song has no
     /// timed lyrics.
     nonisolated private static func fetch(_ key: LyricsLookup.Key, session: URLSession) async -> SyncedLyrics?? {
-        // The exact match first; then a search, for songs whose album or length differ a little.
+        // The exact match first.
         if let url = LyricsLookup.getURL(for: key) {
             switch await request(url, as: LyricsLookup.Record.self, session: session) {
             case .found(let record):
@@ -73,12 +87,17 @@ public final class LyricsService {
                 return nil
             }
         }
-        if let url = LyricsLookup.searchURL(for: key) {
+        // Then looser searches: as given, without the extras players add, then free text.
+        let clean = LyricsLookup.cleaned(key)
+        var searches = [LyricsLookup.searchURL(for: key)]
+        if clean != key { searches.append(LyricsLookup.searchURL(for: clean)) }
+        searches.append(LyricsLookup.queryURL(for: clean))
+        for url in searches.compactMap({ $0 }) {
             switch await request(url, as: [LyricsLookup.Record].self, session: session) {
             case .found(let records):
-                return .some(records.lazy.compactMap { LyricsLookup.lyrics(from: $0, for: key) }.first)
+                if let lyrics = records.lazy.compactMap({ LyricsLookup.lyrics(from: $0, for: key) }).first { return .some(lyrics) }
             case .notFound:
-                return .some(nil)
+                continue
             case .failed:
                 return nil
             }

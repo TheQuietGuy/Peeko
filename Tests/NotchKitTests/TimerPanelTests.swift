@@ -147,3 +147,47 @@ struct TimerPanelModelTests {
         model.resetStopwatch()
     }
 }
+
+@Suite("Focus log and peeko links")
+struct FocusAndLinkTests {
+    @Test func countsTodayAndTheStreak() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/London"))
+        let today = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 26, hour: 22)))
+        func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today)! }
+        var log = FocusLog()
+        #expect(log.streak(on: today, calendar: calendar) == 0)
+        log.add(minutes: 25, on: day(-3), calendar: calendar)
+        log.add(minutes: 25, on: day(-2), calendar: calendar)
+        log.add(minutes: 50, on: day(-1), calendar: calendar)
+        // Not started today yet: yesterday's run still counts.
+        #expect(log.streak(on: today, calendar: calendar) == 3)
+        log.add(minutes: 25, on: today, calendar: calendar)
+        log.add(minutes: 25, on: today, calendar: calendar)
+        #expect(log.minutes(on: today, calendar: calendar) == 50)
+        #expect(log.streak(on: today, calendar: calendar) == 4)
+        // A missed day breaks it.
+        #expect(log.streak(on: day(2), calendar: calendar) == 0)
+        // Old days are dropped.
+        log.add(minutes: 5, on: day(70), calendar: calendar)
+        #expect(log.days.count == 1)
+    }
+
+    @Test func readsPeekoLinks() throws {
+        func link(_ text: String) -> PeekoLink? { URL(string: text).flatMap(PeekoLink.init) }
+        #expect(link("peeko://timer?minutes=10") == .timer(minutes: 10))
+        #expect(link("peeko://timer?minutes=99999") == .timer(minutes: 1440))
+        #expect(link("peeko://timer") == nil)
+        #expect(link("peeko://focus") == .focus(minutes: nil))
+        #expect(link("peeko://done?title=Build") == .done(title: "Build", succeeded: true))
+        #expect(link("peeko://done?title=Tests&ok=0") == .done(title: "Tests", succeeded: false))
+        #expect(link("peeko://done?title=%0A") == nil)
+        #expect(link("peeko://open/countdowns") == .open(.countdowns))
+        #expect(link("peeko://open/nothing") == nil)
+        // Nothing a web page could use to show the camera or your copies, or to change settings.
+        for name in ["mirror", "clipboard", "scratchpad", "calendar", "reminders", "files", "keepAwake", "aiUsage", "weather"] {
+            #expect(link("peeko://open/\(name)") == nil, "\(name)")
+        }
+        #expect(link("https://open/weather") == nil)
+    }
+}

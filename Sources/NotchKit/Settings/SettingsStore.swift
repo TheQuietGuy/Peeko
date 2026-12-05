@@ -117,8 +117,20 @@ public final class SettingsStore {
     public var agentApprovalsEnabled: Bool { !agentApprovals.isEmpty }
     /// Timed lyrics under the song, looked up on LRCLIB.
     public var lyricsEnabled: Bool { didSet { defaults.set(lyricsEnabled, forKey: Key.lyrics) } }
+    /// Spotify's own lyrics when LRCLIB has none, through a Spotify sign-in (opt-in).
+    public var spotifyLyrics: Bool { didSet { defaults.set(spotifyLyrics, forKey: Key.spotifyLyrics) } }
+    /// Korean, Chinese and Japanese kana lyrics spelled in Latin letters.
+    public var romanizeLyrics: Bool { didSet { defaults.set(romanizeLyrics, forKey: Key.romanizeLyrics) } }
+    /// Lyrics in another language get a translation under the sung line (macOS 15, on this Mac).
+    public var translateLyrics: Bool { didSet { defaults.set(translateLyrics, forKey: Key.translateLyrics) } }
+    /// Per song ("title|artist"): seconds the lyrics are moved, when they run early or late.
+    public var lyricsOffsets: [String: Double] { didSet { defaults.set(lyricsOffsets, forKey: Key.lyricsOffsets) } }
+    /// Songs whose lyrics were wrong and are hidden ("title|artist").
+    public var hiddenLyrics: [String] { didSet { defaults.set(hiddenLyrics, forKey: Key.hiddenLyrics) } }
     /// The music bars follow what's playing, measured from the Mac's sound. Off by default.
     public var liveMusicBars: Bool { didSet { defaults.set(liveMusicBars, forKey: Key.liveMusicBars) } }
+    /// The song's colour glows around the notch while it plays.
+    public var songGlow: Bool { didSet { defaults.set(songGlow, forKey: Key.songGlow) } }
     public var timerEnabled: Bool { didSet { defaults.set(timerEnabled, forKey: Key.timer) } }
     public var callsEnabled: Bool { didSet { defaults.set(callsEnabled, forKey: Key.calls) } }
     public var airDropEnabled: Bool { didSet { defaults.set(airDropEnabled, forKey: Key.airDrop) } }
@@ -192,6 +204,8 @@ public final class SettingsStore {
     }
     /// Focus session length and the break after it, in minutes.
     public var focusMinutes: Int { didSet { defaults.set(focusMinutes, forKey: Key.focusMinutes) } }
+    /// Finished focus minutes per day, for today's total and the streak.
+    public var focusLog: FocusLog { didSet { defaults.set(focusLog.days, forKey: Key.focusLog) } }
     public var breakMinutes: Int { didSet { defaults.set(breakMinutes, forKey: Key.breakMinutes) } }
     public var calendarEnabled: Bool { didSet { defaults.set(calendarEnabled, forKey: Key.calendar) } }
     public var shortcutsEnabled: Bool { didSet { defaults.set(shortcutsEnabled, forKey: Key.shortcuts) } }
@@ -280,7 +294,13 @@ public final class SettingsStore {
         nowPlayingApps = (defaults.stringArray(forKey: Key.nowPlayingApps) ?? []).filter { !$0.isEmpty && seenApps.insert($0).inserted }
         recentMediaApps = RecentMediaApps(defaults.stringArray(forKey: Key.recentMediaApps) ?? [])
         lyricsEnabled = defaults.object(forKey: Key.lyrics) as? Bool ?? true
+        spotifyLyrics = defaults.bool(forKey: Key.spotifyLyrics)
+        romanizeLyrics = defaults.bool(forKey: Key.romanizeLyrics)
+        translateLyrics = defaults.bool(forKey: Key.translateLyrics)
+        lyricsOffsets = defaults.dictionary(forKey: Key.lyricsOffsets) as? [String: Double] ?? [:]
+        hiddenLyrics = defaults.stringArray(forKey: Key.hiddenLyrics) ?? []
         liveMusicBars = defaults.object(forKey: Key.liveMusicBars) as? Bool ?? true
+        songGlow = defaults.object(forKey: Key.songGlow) as? Bool ?? true
         if let saved = defaults.stringArray(forKey: Key.agentApprovalKinds) {
             agentApprovals = Set(saved.compactMap(AgentKind.init(rawValue:)))
         } else {
@@ -326,6 +346,7 @@ public final class SettingsStore {
         aiUsageAntigravityEnabled = defaults.object(forKey: Key.aiUsageAntigravityEnabled) as? Bool ?? true
         let focus = defaults.object(forKey: Key.focusMinutes) as? Int ?? 25
         focusMinutes = Self.focusChoices.contains(focus) ? focus : 25
+        focusLog = FocusLog(days: defaults.dictionary(forKey: Key.focusLog) as? [String: Int] ?? [:])
         let rest = defaults.object(forKey: Key.breakMinutes) as? Int ?? 5
         breakMinutes = Self.breakChoices.contains(rest) ? rest : 5
         calendarEnabled = defaults.object(forKey: Key.calendar) as? Bool ?? true
@@ -437,7 +458,13 @@ public final class SettingsStore {
         static let timerSound = "timer.sound"
         static let nowPlaying = "activity.nowPlaying"
         static let lyrics = "activity.lyrics"
+        static let spotifyLyrics = "activity.lyrics.spotify"
+        static let romanizeLyrics = "activity.lyrics.romanize"
+        static let translateLyrics = "activity.lyrics.translate"
+        static let lyricsOffsets = "activity.lyrics.offsets"
+        static let hiddenLyrics = "activity.lyrics.hidden"
         static let liveMusicBars = "activity.liveMusicBars"
+        static let songGlow = "activity.songGlow"
         /// The single Claude Code switch from earlier builds, read once to carry it over.
         static let agentApprovals = "activity.agentApprovals"
         static let agentApprovalKinds = "activity.agentApprovalKinds"
@@ -477,6 +504,7 @@ public final class SettingsStore {
         static let aiUsageCodexEnabled = "aiUsage.codexEnabled"
         static let aiUsageAntigravityEnabled = "aiUsage.antigravityEnabled"
         static let focusMinutes = "timer.focusMinutes"
+        static let focusLog = "timer.focusLog"
         static let breakMinutes = "timer.breakMinutes"
         static let calendar = "home.calendar"
         static let shortcuts = "home.shortcuts"

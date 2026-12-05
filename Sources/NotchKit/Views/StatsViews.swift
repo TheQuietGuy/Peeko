@@ -328,10 +328,7 @@ private struct StatsCard<Content: View>: View {
         }
         .padding(8 * s)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        // Opaque in Brutal, so the hard shadow behind doesn't show through.
-        .background(shape.fill(brutal ? Color(white: 0.09) : Color.white.opacity(0.07)))
-        .overlay { if brutal { shape.strokeBorder(BrutalPalette.edge.opacity(0.9), lineWidth: BrutalPalette.edgeWidth) } }
-        .background { if brutal { shape.fill(BrutalPalette.shadow).offset(x: 3 * s, y: 3 * s) } }
+        .notchCard(shape, brutal: brutal, scale: s)
         .accessibilityElement(children: .combine)
     }
 }

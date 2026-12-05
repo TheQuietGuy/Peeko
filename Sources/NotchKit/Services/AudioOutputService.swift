@@ -46,7 +46,10 @@ public final class AudioOutputService {
     public static func liveDevices() -> [AudioOutputDevice] {
         let currentID = AudioHW.defaultOutputDevice()
         return AudioHW.outputDevices().compactMap { id in
-            guard let name = AudioHW.deviceName(id), !name.isEmpty else { return nil }
+            guard let name = AudioHW.deviceName(id), !name.isEmpty,
+                  // The music bars' own private device isn't a speaker to pick.
+                  AudioHW.string(id, AudioHW.address(kAudioDevicePropertyDeviceUID))?.hasPrefix(SystemAudioTap.devicePrefix) != true
+            else { return nil }
             return AudioOutputDevice(
                 id: id,
                 name: name,

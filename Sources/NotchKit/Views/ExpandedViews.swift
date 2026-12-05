@@ -52,30 +52,43 @@ struct NowPlayingExpandedView: View {
             }
 
             // Exactly ContentHeight.lyrics taller: 26 for the line, 8 above it, and 4 less above
-            // the progress bar.
+            // the progress bar. The lyrics page uses the same space for several lines.
             let showsLyrics = model.showsLyrics
-            if showsLyrics, let lyrics = model.lyrics.current {
-                LyricsLine(lyrics: lyrics, service: service, size: 14 * s)
-                    .frame(height: 26 * s)
+            if showsLyrics, model.showsLyricsPage, let lyrics = model.lyrics.current {
+                LyricsPage(model: model, lyrics: lyrics)
+                    .padding(.top, 8 * s)
+                    .frame(maxHeight: .infinity)
+                    .transition(.opacity)
+            } else {
+                if showsLyrics, let lyrics = model.lyrics.current {
+                    Button { model.showsLyricsPage = true } label: {
+                        LyricsLine(lyrics: lyrics, service: service, size: 14 * s, offset: model.lyricsOffset, romanized: model.settings.romanizeLyrics ? model.romanizedLines : [])
+                            .frame(height: 26 * s)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Show all the lyrics")
                     .padding(.top, 8 * s)
                     .transition(.opacity)
-            }
-
-            ProgressRow(service: service)
-                .padding(.top, (showsLyrics ? 10 : 14) * s)
-
-            HStack(spacing: 30 * s) {
-                GlyphButton(symbol: "backward.fill", size: 19 * s, label: "Previous Track") { service.previousTrack() }
-                GlyphButton(symbol: info?.isPlaying == true ? "pause.fill" : "play.fill", size: 27 * s, label: info?.isPlaying == true ? "Pause" : "Play") {
-                    service.togglePlayPause()
                 }
-                GlyphButton(symbol: "forward.fill", size: 19 * s, label: "Next Track") { service.nextTrack() }
+
+                ProgressRow(service: service)
+                    .padding(.top, (showsLyrics ? 10 : 14) * s)
+
+                HStack(spacing: 30 * s) {
+                    GlyphButton(symbol: "backward.fill", size: 19 * s, label: "Previous Track") { service.previousTrack() }
+                    GlyphButton(symbol: info?.isPlaying == true ? "pause.fill" : "play.fill", size: 27 * s, label: info?.isPlaying == true ? "Pause" : "Play") {
+                        service.togglePlayPause()
+                    }
+                    GlyphButton(symbol: "forward.fill", size: 19 * s, label: "Next Track") { service.nextTrack() }
+                }
+                .frame(maxWidth: .infinity)
+                // Where the sound plays, at the edge like AirPlay in Control Center.
+                .overlay(alignment: .trailing) { AudioOutputPicker(output: model.audioOutput) }
+                .padding(.top, 4 * s)
             }
-            .frame(maxWidth: .infinity)
-            // Where the sound plays, at the edge like AirPlay in Control Center.
-            .overlay(alignment: .trailing) { AudioOutputPicker(output: model.audioOutput) }
-            .padding(.top, 4 * s)
         }
+        .animation(.smooth(duration: 0.3), value: model.showsLyricsPage)
         .padding(.horizontal, 22 * s)
         .frame(maxHeight: .infinity)
     }
@@ -110,100 +123,6 @@ private struct AudioOutputPicker: View {
         .help(output.currentDevice.map { "Playing on \($0.name)" } ?? "Sound output")
         .accessibilityLabel(Text("Sound output"))
         .accessibilityValue(Text(output.currentDevice?.name ?? ""))
-    }
-}
-
-/// The line of the song being sung now, sliding up as the next one starts. A gap between
-/// lines shows a note.
-struct LyricsLine: View {
-    static let lead: TimeInterval = 0.3
-    let lyrics: SyncedLyrics
-    let service: NowPlayingService
-    var size: CGFloat
-    var alignment: Alignment = .center
-
-    var body: some View {
-        let info = service.info
-        // Redraws only as each line starts (the view is rebuilt when the song pauses or seeks).
-        // A touch early, so a line appears as it's sung rather than just after.
-        let now = Date()
-        let starts = info.flatMap { info in
-            info.isPlaying ? info.elapsed(at: now).map { lyrics.upcomingStarts(after: $0 + Self.lead, rate: info.playbackRate, now: now) } : nil
-        } ?? []
-        TimelineView(.explicit([now] + starts)) { context in
-            let index = info?.elapsed(at: context.date).flatMap { lyrics.index(at: $0 + Self.lead + 0.01) }
-            let text = index.map { lyrics.lines[$0].text } ?? ""
-            ZStack {
-                // Before the first line and in instrumental breaks: what's playing, not a bare note.
-                let between = [info?.title, info?.artist].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-                LyricText(
-                    text: text.isEmpty ? (between.isEmpty ? "♪" : between) : text,
-                    size: size,
-                    color: text.isEmpty ? NotchColor.secondaryText : .white,
-                    alignment: alignment,
-                    seconds: index.map { lyrics.duration(of: $0) } ?? 0
-                )
-                    .id(index ?? -1)
-                    .transition(.asymmetric(
-                        insertion: .move(edge: .bottom).combined(with: .opacity),
-                        removal: .move(edge: .top).combined(with: .opacity)
-                    ))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
-            .clipped()
-            .animation(.smooth(duration: 0.35), value: index)
-        }
-        .accessibilityElement()
-        .accessibilityLabel(Text("Lyrics"))
-    }
-}
-
-/// One line of lyrics. A line too long for its space glides left partway through, so the end
-/// is read before the next line arrives, with its edges fading instead of cutting off.
-private struct LyricText: View {
-    let text: String
-    let size: CGFloat
-    let color: Color
-    let alignment: Alignment
-    /// How long the line is sung for.
-    let seconds: TimeInterval
-    @State private var overflow: CGFloat = 0
-    @State private var scrolled = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        GeometryReader { box in
-            Text(text)
-                .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(color)
-                .lineLimit(1)
-                .fixedSize()
-                .background(GeometryReader { line in
-                    Color.clear.onAppear { overflow = max(0, (line.size.width - box.size.width).rounded(.up)) }
-                })
-                .offset(x: scrolled ? -overflow : 0)
-                .frame(width: box.size.width, height: box.size.height, alignment: overflow > 0 ? .leading : alignment)
-                .mask(fade(width: box.size.width))
-        }
-        .task(id: overflow) {
-            guard overflow > 0 else { return }
-            // Time to read the start, then one short glide to the end.
-            try? await Task.sleep(for: .seconds(LyricsScroll.delay(lineSeconds: seconds)))
-            withAnimation(reduceMotion ? nil : .smooth(duration: LyricsScroll.glide)) { scrolled = true }
-        }
-    }
-
-    private func fade(width: CGFloat) -> some View {
-        let edge = overflow > 0 ? min(10 / max(width, 1), 0.2) : 0
-        return LinearGradient(
-            stops: [
-                .init(color: scrolled ? .clear : .black, location: 0),
-                .init(color: .black, location: edge),
-                .init(color: .black, location: 1 - edge),
-                .init(color: scrolled ? .black : .clear, location: 1),
-            ],
-            startPoint: .leading, endPoint: .trailing
-        )
     }
 }
 

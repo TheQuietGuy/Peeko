@@ -306,16 +306,6 @@ struct GeneralSettingsView: View {
     }
 
 
-    private func settingsLink(_ title: LocalizedStringKey, symbol: String, color: Color = .gray) -> some View {
-        HStack(spacing: 10) {
-            SettingsIcon(symbol: symbol, color: color)
-            Text(title)
-            Spacer()
-            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
-        }
-        .contentShape(Rectangle())
-    }
-
     private func syncLaunchAtLogin() {
         let status = SMAppService.mainApp.status
         needsApproval = status == .requiresApproval
@@ -528,6 +518,36 @@ struct AppearanceSettingsView: View {
 
 // MARK: Activities
 
+/// Turning it on opens Spotify's sign-in; turning it off signs out.
+private struct SpotifyLyricsToggle: View {
+    @Bindable var settings: SettingsStore
+
+    var body: some View {
+        IconToggle(
+            title: "Spotify lyrics",
+            detail: "For Spotify songs lrclib.net doesn't have. Sign in to Spotify once; Peeko then asks Spotify the way its web player does. Spotify doesn't allow this and may break it at any time",
+            symbol: "music.quarternote.3",
+            color: .green,
+            isOn: Binding(get: { settings.spotifyLyrics }, set: set)
+        )
+    }
+
+    private func set(_ on: Bool) {
+        guard on else {
+            settings.spotifyLyrics = false
+            Task { await SpotifyLyrics.shared.signOut() }
+            return
+        }
+        Task {
+            if await SpotifyLyrics.isSignedIn() {
+                settings.spotifyLyrics = true
+            } else {
+                SpotifyLyrics.shared.signIn { settings.spotifyLyrics = $0 }
+            }
+        }
+    }
+}
+
 struct NowPlayingSettingsView: View {
     @Bindable var settings: SettingsStore
     let nowPlaying: NowPlayingService
@@ -538,6 +558,27 @@ struct NowPlayingSettingsView: View {
                 IconToggle(title: "Now Playing", detail: "Music, podcasts and video from any app, or just the ones you pick", symbol: "music.note", color: .pink, isOn: $settings.nowPlayingEnabled)
                 if settings.nowPlayingEnabled {
                     IconToggle(title: "Lyrics", detail: "Timed lyrics under the song, when available. The song name and artist are looked up on lrclib.net", symbol: "quote.bubble.fill", color: .pink, isOn: $settings.lyricsEnabled)
+                    if settings.lyricsEnabled {
+                        SpotifyLyricsToggle(settings: settings)
+                        if #available(macOS 15.0, *) {
+                            IconToggle(title: "Translate lyrics", detail: "Songs in another language get a translation under the line being sung, made on this Mac. macOS asks to download each language once", symbol: "translate", color: .blue, isOn: $settings.translateLyrics)
+                        }
+                        IconToggle(title: "Romanised lyrics", detail: "Korean, Chinese and Japanese kana lyrics spelled in Latin letters, to sing along", symbol: "character.phonetic", color: .indigo, isOn: $settings.romanizeLyrics)
+                        if !settings.hiddenLyrics.isEmpty || !settings.lyricsOffsets.isEmpty {
+                            HStack {
+                                Text("\(settings.hiddenLyrics.count) hidden, \(settings.lyricsOffsets.count) with moved timing")
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Button("Reset") {
+                                    settings.hiddenLyrics = []
+                                    settings.lyricsOffsets = [:]
+                                }
+                                .help("Show hidden lyrics again and undo timing changes")
+                            }
+                            .font(.callout)
+                        }
+                    }
+                    IconToggle(title: "Song colour glow", detail: "The notch glows in the colours of the album art while music plays", symbol: "sparkles", color: .pink, isOn: $settings.songGlow)
                     if SystemAudioTap.isSupported {
                         IconToggle(title: "Live music bars", detail: "The bars move with the music. Peeko measures your Mac's sound while something plays; nothing is recorded or sent. macOS asks for access once", symbol: "waveform", color: .pink, isOn: $settings.liveMusicBars)
                     }

@@ -53,7 +53,7 @@ struct IslandSurface: View, Animatable {
             if edge > 0.001 {
                 // A copy of the shape, solid and unblurred, pushed down and right.
                 IslandShape(topRadius: layout.topRadius, bottomRadius: layout.bottomRadius, flare: layout.flare)
-                    .fill((songColor ?? BrutalPalette.shadow).opacity(edge))
+                    .fill(BrutalPalette.shadow.opacity(edge))
                     .frame(width: max(layout.pill.width, 1), height: max(layout.pill.height, 1))
                     .offset(x: layout.pill.minX + offset, y: layout.pill.minY + offset)
             }
@@ -65,6 +65,15 @@ struct IslandSurface: View, Animatable {
             if hasBubble {
                 layout.bubblePath
                     .fill(Color.black)
+            }
+            if let songColor, !brutal, !glyph, opacity > 0.001 {
+                // Black's key line, as on iPhone's Dynamic Island: a hairline in the song's
+                // colour that shows the shape's edge against dark wallpaper.
+                IslandShape(topRadius: layout.topRadius, bottomRadius: layout.bottomRadius, flare: layout.flare)
+                    .stroke(songColor.opacity(0.4), lineWidth: 1)
+                    .frame(width: max(layout.pill.width, 1), height: max(layout.pill.height, 1))
+                    .offset(x: layout.pill.minX, y: layout.pill.minY)
+                    .transition(.opacity)
             }
             if glyph, layout.brutalEdge > 0.001 {
                 glyphGrid(edge: layout.brutalEdge)

@@ -55,12 +55,7 @@ struct DownloadRing: View {
                     .rotationEffect(.degrees(-90))
                     .animation(.smooth(duration: 0.4), value: fraction)
             } else {
-                TimelineView(.animation(minimumInterval: 1 / 30)) { context in
-                    Circle()
-                        .trim(from: 0, to: 0.25)
-                        .stroke(downloadTint, style: StrokeStyle(lineWidth: line, lineCap: .round))
-                        .rotationEffect(.degrees(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360))
-                }
+                Spinner(tint: downloadTint, line: line)
             }
             Image(systemName: "arrow.down")
                 .font(.system(size: diameter * 0.38, weight: .bold))
@@ -150,17 +145,46 @@ private struct ProgressBar: View {
                         .animation(.smooth(duration: 0.4), value: fraction)
                 } else {
                     // Size unknown: a short segment sweeps across.
-                    TimelineView(.animation(minimumInterval: 1 / 30)) { context in
-                        let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4
-                        Capsule()
-                            .fill(downloadTint)
-                            .frame(width: proxy.size.width * 0.3)
-                            .offset(x: (proxy.size.width * 1.3) * phase - proxy.size.width * 0.3)
-                    }
-                    .clipShape(Capsule())
+                    Sweep(tint: downloadTint, width: proxy.size.width)
+                        .clipShape(Capsule())
                 }
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// A quarter ring going round: a repeating animation, so the view isn't rebuilt every frame.
+private struct Spinner: View {
+    let tint: Color
+    let line: CGFloat
+    @State private var turned = false
+
+    var body: some View {
+        Circle()
+            .trim(from: 0, to: 0.25)
+            .stroke(tint, style: StrokeStyle(lineWidth: line, lineCap: .round))
+            .rotationEffect(.degrees(turned ? 360 : 0))
+            .onAppear {
+                withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { turned = true }
+            }
+    }
+}
+
+/// A short segment sweeping across, for a download of unknown size.
+private struct Sweep: View {
+    let tint: Color
+    let width: CGFloat
+    @State private var across = false
+
+    var body: some View {
+        Capsule()
+            .fill(tint)
+            .frame(width: width * 0.3)
+            .offset(x: across ? width : -width * 0.3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onAppear {
+                withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) { across = true }
+            }
     }
 }

@@ -8,6 +8,8 @@ import os
 /// memory, a few milliseconds at a time: nothing is recorded, saved or sent. macOS asks once
 /// before the first tap; if the user says no, the tap hears silence.
 final class SystemAudioTap: @unchecked Sendable {
+    /// The start of the UID of the private device the tap makes.
+    static let devicePrefix = "DynamicLedge.bars."
     /// Called on a background queue with a level from 0 to 1 per music bar. Set it once, before
     /// the first `start()`.
     var onLevels: (@Sendable ([Double]) -> Void)?
@@ -65,7 +67,7 @@ final class SystemAudioTap: @unchecked Sendable {
 
         let aggregate: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Peeko music bars",
-            kAudioAggregateDeviceUIDKey: "DynamicLedge.bars.\(UUID().uuidString)",
+            kAudioAggregateDeviceUIDKey: "\(Self.devicePrefix)\(UUID().uuidString)",
             kAudioAggregateDeviceMainSubDeviceKey: outputUID,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,

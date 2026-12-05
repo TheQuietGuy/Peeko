@@ -24,7 +24,7 @@ Release assets are always named `DynamicNotch.dmg`, so the README's link
 The app was renamed from Dynamic Notch to Dynamic Ledge in 1.4.0. A few hidden names keep the old
 spelling on purpose, and must not change:
 
-- The bundle id `com.rectircle.DynamicNotch`. Updates check that the new app has the same id, and
+- The bundle id `com.sarhan.Perch` (the `BUNDLEID` file). Updates check that the new app has the same id, and
   macOS keeps settings, permissions and Open at Login by it.
 - The release files `DynamicNotch.dmg`, `DynamicNotch.dmg.sha256` and `DynamicNotch.update.json`.
   Apps from 1.3.x and earlier look for exactly these names when they check for updates.
@@ -111,14 +111,14 @@ shipping a trusted update with the next public key before retiring the old signi
 
 ## The signing certificate (self-made, from 1.4.2)
 
-Releases are signed with a certificate made on this Mac, named **Dynamic Ledge** (RSA 3072,
+Releases are signed with a certificate made on this Mac, named **Perch Local Signing** (RSA 3072,
 code signing only, valid until 2046, SHA-1 `550FBF3C14AB222F3467030647CF473FBF5543F0`). Apple
 doesn't vouch for it, so Gatekeeper still shows the first-open warning. What it buys: macOS
 recognises the app by this certificate instead of by each build, so Accessibility, Camera,
 Calendar and the other permissions survive updates. Up to 1.4.1 releases were ad-hoc signed, so
 updating to 1.4.2 asks for those permissions once more; after that they stick.
 
-`Scripts/release.sh` signs with it by default (`SIGN_IDENTITY="Dynamic Ledge"`) and stops if
+`Scripts/release.sh` signs with it by default (`SIGN_IDENTITY="Perch Local Signing"`) and stops if
 it isn't in the keychain. Local and QA builds stay ad-hoc unless you pass `SIGN_IDENTITY`.
 
 **Never lose or replace it.** A new certificate means every user grants permissions again. The
@@ -149,8 +149,7 @@ The script stops if you're not on main, local main doesn't match GitHub, the wor
 committed, the tag already exists, or the changelog has no section for the version. Then it runs all checks, builds `build/DynamicNotch.dmg`, tags
 `vX.Y.Z`, pushes, and publishes the GitHub release with the changelog section as its notes (plus
 short install steps for new users). It also uploads `DynamicNotch.dmg.sha256`, for manual checksum checks, plus the signed manifest the in-app
-updater requires before installing, and points the Homebrew cask in `shandilyaswagat/homebrew-tap`
-at the new version (`Scripts/update-cask.sh`, from `packaging/homebrew/`).
+updater requires before installing.
 
 ### Why downloaded copies still get Now Playing
 
@@ -175,7 +174,7 @@ quarantine flag and keeps the library's signature) and loads that.
    ```
 
    It asks for an app-specific password (appleid.apple.com › Sign-In and Security).
-4. Optional: change the bundle id (`BUNDLE_ID`, default `com.rectircle.DynamicNotch`).
+4. Optional: change the bundle id (`BUNDLE_ID`, default: the `BUNDLEID` file, `com.sarhan.Perch`).
 
 ### Release steps
 

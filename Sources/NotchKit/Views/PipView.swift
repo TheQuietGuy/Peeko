@@ -18,9 +18,11 @@ struct PipLayer: View {
         let ear = (IslandMetrics.pipEar * scale).rounded()
         let flare = IslandMetrics.compactFlare
         let width = notch.width + 2 * ear
-        // Twice a second is plenty for a glance; the spring fills in between. Asleep, every
-        // few seconds is enough to notice you're back (hovering wakes it at once).
-        TimelineView(.periodic(from: .now, by: asleep ? 3 : 0.5)) { context in
+        // The eyes look again when the pointer moves (`pointerGlance`); the clock only moves the
+        // mood along (dozing off, night, the end of a smile), so it can be slow.
+        let paused = model.isOutOfSight
+        TimelineView(.periodic(from: .now, by: asleep || paused ? 30 : 3)) { context in
+            let _ = model.pointerGlance
             let mood = currentMood(at: context.date)
             let gaze = mood == .awake || mood == .curious ? currentGaze() : .zero
             ZStack {
@@ -28,10 +30,10 @@ struct PipLayer: View {
                     .fill(.black)
                     .frame(width: width + 2 * flare, height: notch.height)
                 HStack(spacing: 0) {
-                    PipEye(mood: mood, gaze: gaze, scale: scale, tint: brutal ? BrutalPalette.edge : .white, reduceMotion: reduceMotion)
+                    PipEye(mood: mood, gaze: gaze, scale: scale, tint: brutal ? BrutalPalette.edge : .white, reduceMotion: reduceMotion, paused: paused)
                         .frame(width: ear)
                     Color.clear.frame(width: notch.width)
-                    PipEye(mood: mood, gaze: gaze, scale: scale, tint: brutal ? BrutalPalette.edge : .white, reduceMotion: reduceMotion, sleeper: true)
+                    PipEye(mood: mood, gaze: gaze, scale: scale, tint: brutal ? BrutalPalette.edge : .white, reduceMotion: reduceMotion, paused: paused, sleeper: true)
                         .frame(width: ear)
                 }
                 .frame(height: notch.height)
@@ -81,6 +83,8 @@ private struct PipEye: View {
     let scale: CGFloat
     let tint: Color
     let reduceMotion: Bool
+    /// Out of sight: no blinking, so nothing wakes the app up.
+    var paused = false
     var sleeper = false
     @State private var blinking = false
     @State private var blinkCount = 0
@@ -112,12 +116,12 @@ private struct PipEye: View {
                     .offset(x: gaze.dx * 2.5 * scale, y: gaze.dy * 1.5 * scale)
             }
         }
-        .task(id: mood) { await blinkLoop() }
+        .task(id: paused ? nil : mood) { await blinkLoop() }
     }
 
     /// Both eyes count blinks from the same seeds, so they close together.
     private func blinkLoop() async {
-        guard mood == .awake || mood == .curious, !reduceMotion else { return }
+        guard mood == .awake || mood == .curious, !reduceMotion, !paused else { return }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(Pip.blinkInterval(seed: blinkCount)))
             guard !Task.isCancelled else { return }

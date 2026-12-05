@@ -16,7 +16,7 @@ public final class AgentBridge {
     @ObservationIgnored public var onFinished: ((AgentKind, String) -> Void)?
 
     @ObservationIgnored private var server: AgentSocketServer?
-    @ObservationIgnored private var connections: [UUID: Int32] = [:]
+    @ObservationIgnored private var connections: [UUID: AgentSocketServer.Connection] = [:]
     @ObservationIgnored private var timeouts: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var transcriptWatches: [UUID: AgentTranscriptWatch] = [:]
 
@@ -76,7 +76,7 @@ public final class AgentBridge {
     /// Only these assistants are shown; anything else is sent back to ask as usual.
     @ObservationIgnored public var enabledKinds: Set<AgentKind> = Set(AgentKind.allCases)
 
-    private func received(_ data: Data, on connection: Int32) {
+    private func received(_ data: Data, on connection: AgentSocketServer.Connection) {
         if let (kind, project) = Self.finished(data) {
             server?.respond(on: connection, with: Data())
             if enabledKinds.contains(kind) { onFinished?(kind, project) }
@@ -127,7 +127,7 @@ public final class AgentBridge {
     }
 
     /// The assistant stopped waiting (it was interrupted, or quit).
-    private func closed(_ connection: Int32) {
+    private func closed(_ connection: AgentSocketServer.Connection) {
         guard let id = connections.first(where: { $0.value == connection })?.key else { return }
         connections[id] = nil
         timeouts.removeValue(forKey: id)?.cancel()
@@ -158,15 +158,20 @@ public final class AgentBridge {
 /// A Unix socket that accepts one request per connection (a line of JSON) and keeps the
 /// connection open until it's answered. Only processes of the same user may connect.
 final class AgentSocketServer: @unchecked Sendable {
-    var onRequest: (@Sendable (Int32, Data) -> Void)?
-    var onClose: (@Sendable (Int32) -> Void)?
+    /// Names one accepted connection for its whole life. Not the file descriptor: the system
+    /// reuses those at once, so a late answer could reach the next request on the same number.
+    typealias Connection = UInt64
+
+    var onRequest: (@Sendable (Connection, Data) -> Void)?
+    var onClose: (@Sendable (Connection) -> Void)?
 
     private let path: String
     private let queue = DispatchQueue(label: "DynamicLedge.agent-socket")
     // Confined to `queue`.
     private var listener: Int32 = -1
     private var acceptSource: DispatchSourceRead?
-    private var readers: [Int32: (source: DispatchSourceRead, buffer: Data, answered: Bool)] = [:]
+    private var readers: [Connection: (fd: Int32, source: DispatchSourceRead, buffer: Data, answered: Bool)] = [:]
+    private var lastConnection: Connection = 0
 
     /// A request bigger than this is dropped; real ones are a few kilobytes.
     static let maximumRequest = 1 << 20
@@ -181,10 +186,7 @@ final class AgentSocketServer: @unchecked Sendable {
 
     func stop() {
         queue.sync {
-            for (fd, reader) in readers {
-                reader.source.cancel()
-                _ = fd
-            }
+            readers.values.forEach { $0.source.cancel() }
             readers.removeAll()
             acceptSource?.cancel()
             acceptSource = nil
@@ -193,7 +195,7 @@ final class AgentSocketServer: @unchecked Sendable {
         }
     }
 
-    func respond(on connection: Int32, with data: Data) {
+    func respond(on connection: Connection, with data: Data) {
         queue.async { [self] in
             guard var reader = readers[connection], !reader.answered else { return }
             reader.answered = true
@@ -203,7 +205,7 @@ final class AgentSocketServer: @unchecked Sendable {
             bytes.withUnsafeBytes { buffer in
                 var offset = 0
                 while offset < buffer.count {
-                    let written = write(connection, buffer.baseAddress!.advanced(by: offset), buffer.count - offset)
+                    let written = write(reader.fd, buffer.baseAddress!.advanced(by: offset), buffer.count - offset)
                     if written <= 0 { break }
                     offset += written
                 }
@@ -256,37 +258,39 @@ final class AgentSocketServer: @unchecked Sendable {
             var noSigPipe: Int32 = 1
             setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
             _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
+            lastConnection += 1
+            let connection = lastConnection
             let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
-            source.setEventHandler { [weak self] in self?.read(fd) }
+            source.setEventHandler { [weak self] in self?.read(connection) }
             source.setCancelHandler { Darwin.close(fd) }
-            readers[fd] = (source, Data(), false)
+            readers[connection] = (fd, source, Data(), false)
             source.resume()
         }
     }
 
-    private func read(_ fd: Int32) {
-        guard var reader = readers[fd] else { return }
+    private func read(_ connection: Connection) {
+        guard var reader = readers[connection] else { return }
         var chunk = [UInt8](repeating: 0, count: 16_384)
-        let count = Darwin.read(fd, &chunk, chunk.count)
+        let count = Darwin.read(reader.fd, &chunk, chunk.count)
         if count == 0 || (count < 0 && errno != EAGAIN && errno != EINTR) {
             let wasWaiting = reader.buffer.contains(0x0A) && !reader.answered
-            close(connection: fd)
-            if wasWaiting { onClose?(fd) }
+            close(connection: connection)
+            if wasWaiting { onClose?(connection) }
             return
         }
         guard count > 0, !reader.buffer.contains(0x0A) else { return }
         reader.buffer.append(contentsOf: chunk[0..<count])
         if reader.buffer.count > Self.maximumRequest {
-            close(connection: fd)
+            close(connection: connection)
             return
         }
-        readers[fd] = reader
+        readers[connection] = reader
         if let newline = reader.buffer.firstIndex(of: 0x0A) {
-            onRequest?(fd, reader.buffer[..<newline])
+            onRequest?(connection, reader.buffer[..<newline])
         }
     }
 
-    private func close(connection fd: Int32) {
-        readers.removeValue(forKey: fd)?.source.cancel()
+    private func close(connection: Connection) {
+        readers.removeValue(forKey: connection)?.source.cancel()
     }
 }

@@ -214,7 +214,11 @@ private struct TodayHeader: View {
     var body: some View {
         HStack(spacing: 6 * s) {
             TimelineView(.everyMinute) { context in
-                SectionHeader(symbol: "calendar", tint: NotchColor.red, title: LocalizedStringKey(context.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))), showsChevron: showsChevron)
+                // Beside the weather "Sun 29 Nov" was cut to "Sun 2…"; drop the month instead.
+                ViewThatFits(in: .horizontal) {
+                    SectionHeader(symbol: "calendar", tint: NotchColor.red, title: LocalizedStringKey(context.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))), showsChevron: showsChevron)
+                    SectionHeader(symbol: "calendar", tint: NotchColor.red, title: LocalizedStringKey(context.date.formatted(.dateTime.weekday(.abbreviated).day())), showsChevron: showsChevron)
+                }
             }
             Spacer(minLength: 4 * s)
             if let weather {
@@ -226,6 +230,7 @@ private struct TodayHeader: View {
                         .foregroundStyle(.white)
                 }
                 .font(.system(size: 11 * s, weight: .semibold))
+                .fixedSize()
                 .help("\(weather.city): \(weather.summary)")
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("\(weather.city), \(weather.temperatureLabel), \(weather.summary)"))
@@ -244,13 +249,15 @@ private struct LiveCard: View {
     let compact: Bool
     @State private var isHovering = false
     @Environment(\.notchScale) private var s
+    @Environment(\.brutal) private var brutal
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: (compact ? 12 : 16) * s, style: .continuous)
         Group {
             switch item {
             case .call: LiveCall(model: model, compact: compact)
-            case .music: LiveMusic(service: model.nowPlaying, lyrics: model.showsLyrics ? model.lyrics.current : nil, compact: compact)
+            case .music: LiveMusic(service: model.nowPlaying, lyrics: model.showsLyrics ? model.lyrics.current : nil, compact: compact,
+                                   lyricsOffset: model.lyricsOffset, romanized: model.settings.romanizeLyrics ? model.romanizedLines : [])
             case .timer: LiveTimer(model: model)
             case .stopwatch: LiveStopwatch(model: model)
             case .stats: LiveStats(stats: model.stats, compact: compact)
@@ -260,7 +267,7 @@ private struct LiveCard: View {
         .padding(.horizontal, (compact ? 8 : 10) * s)
         .padding(.vertical, (compact ? 6 : 10) * s)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .leading : .topLeading)
-        .background(shape.fill(Color.white.opacity(isHovering && opensFullView ? 0.11 : 0.07)))
+        .notchCard(shape, brutal: brutal, fill: Color.white.opacity(isHovering && opensFullView ? 0.11 : 0.07), scale: s)
         .overlay(alignment: .topTrailing) {
             if opensFullView && !compact {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
@@ -586,6 +593,8 @@ private struct LiveMusic: View {
     /// Shown as one line under the title when the song has timed lyrics.
     let lyrics: SyncedLyrics?
     let compact: Bool
+    var lyricsOffset = 0.0
+    var romanized: [String?] = []
     @Environment(\.notchScale) private var s
 
     var body: some View {
@@ -622,7 +631,7 @@ private struct LiveMusic: View {
                 title
                     .padding(.trailing, 12 * s)
                 if let lyrics {
-                    LyricsLine(lyrics: lyrics, service: service, size: 11 * s, alignment: .leading)
+                    LyricsLine(lyrics: lyrics, service: service, size: 11 * s, alignment: .leading, offset: lyricsOffset, romanized: romanized)
                         .frame(height: 16 * s)
                         .padding(.top, 4 * s)
                 }
@@ -672,22 +681,25 @@ private struct CalendarSection: View {
             Button { model.showTab(.calendar) } label: {
                 VStack(alignment: .leading, spacing: 6 * s) {
                     TodayHeader(weather: model.weather.current, showsChevron: true)
-                    if let event = calendar.nextEvent {
-                        Text(event.title)
-                            .font(.system(size: 13 * s, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                        TimelineView(.everyMinute) { context in
-                            Text(CalendarRules.relativeLabel(for: event, at: context.date))
-                                .font(.system(size: 11 * s, weight: .medium))
-                                .monospacedDigit()
-                                .foregroundStyle(event.isHappening(at: context.date) ? NotchColor.green : NotchColor.secondaryText)
-                                .lineLimit(1)
+                    // The next event rolls over as time passes, so it's read each minute too.
+                    TimelineView(.everyMinute) { context in
+                        if let event = CalendarRules.nextEvent(in: calendar.events, at: context.date) {
+                            VStack(alignment: .leading, spacing: 6 * s) {
+                                Text(event.title)
+                                    .font(.system(size: 13 * s, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(CalendarRules.relativeLabel(for: event, at: context.date))
+                                    .font(.system(size: 11 * s, weight: .medium))
+                                    .monospacedDigit()
+                                    .foregroundStyle(event.isHappening(at: context.date) ? NotchColor.green : NotchColor.secondaryText)
+                                    .lineLimit(1)
+                            }
+                        } else {
+                            message("No more events this week")
                         }
-                    } else {
-                        message("No more events this week")
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

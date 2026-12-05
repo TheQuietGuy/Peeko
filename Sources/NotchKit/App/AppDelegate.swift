@@ -9,6 +9,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusController: StatusItemController?
     private var settingsController: SettingsWindowController?
     private var lockScreen: LockScreenController?
+    /// Links that started the app arrive before it has finished launching.
+    private var pendingLinks: [PeekoLink] = []
     #if DEBUG
     private var openSettingsObserver: NSObjectProtocol?
     private var debugHooks: DebugHooks?
@@ -63,6 +65,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // The first launch (from Finder or a fresh DMG) shows Home for a moment, so the app
         // doesn't seem to do nothing. Later launches, including at login, stay out of the way.
         if isFirstLaunch { model.showHomeBriefly() }
+        pendingLinks.forEach(model.handle)
+        pendingLinks = []
 
         #if DEBUG
         debugHooks = DebugHooks(model: model, settings: settingsController, lockScreen: lockScreen)
@@ -74,6 +78,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         settingsController?.show()
         return true
+    }
+
+    public func application(_ application: NSApplication, open urls: [URL]) {
+        let links = urls.compactMap(PeekoLink.init)
+        if let model { links.forEach(model.handle) } else { pendingLinks += links }
     }
 
     public func applicationWillTerminate(_ notification: Notification) {

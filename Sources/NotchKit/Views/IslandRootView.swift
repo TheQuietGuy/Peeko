@@ -20,7 +20,7 @@ struct IslandRootView: View {
         let playing = presentation.showsMusic && model.nowPlaying.info?.isPlaying == true && model.nowPlaying.accent != .white
         // Glyph is monochrome: no song colour.
         let glyph = appearance.theme == .glyph
-        let songColor = playing && !glyph ? NotchColor.accent(model.nowPlaying.accent) : nil
+        let songColor = playing && !glyph && model.settings.songGlow ? NotchColor.accent(model.nowPlaying.accent) : nil
 
         ZStack(alignment: .topLeading) {
             // Only the bubble splitting off (or merging back) melts; the notch itself keeps crisp
