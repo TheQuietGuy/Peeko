@@ -68,7 +68,10 @@ struct NeonFunFeatureTests {
         #expect(AccessoryBattery(product: "Keyboard", percent: 255) == nil)
         #expect([0.0, 0.3, 0.6, 0.9, 1.0].map(FocusBloom.stage) == [0, 1, 2, 3, 3])
         #expect(ConfettiBurst.position(4, at: 0) == .zero)
-        #expect(NotchTheme.glyph.fontDesign == .monospaced && NotchTheme.neon.fontWidth == .condensed && NotchTheme.black.fontDesign == nil)
+        #expect(ThemeFonts.loaded)
+        for theme in NotchTheme.allCases {
+            #expect(theme.nsFont(size: 12, weight: .bold).familyName == theme.fontFamily)
+        }
         #expect(Set(LauncherItem.allCases.map(\.key)).count == LauncherItem.allCases.count)
     }
 }

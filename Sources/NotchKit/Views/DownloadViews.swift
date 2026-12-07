@@ -11,7 +11,7 @@ struct DownloadCompactIcon: View {
 
     var body: some View {
         Image(systemName: "arrow.down.circle.fill")
-            .font(.system(size: fontSize + 1, weight: .semibold))
+            .notchFont(fontSize + 1, weight: .semibold)
             .foregroundStyle(downloadTint)
             .accessibilityLabel(Text("Downloading"))
     }
@@ -24,8 +24,7 @@ struct DownloadCompactValue: View {
 
     var body: some View {
         Text(label)
-            .font(.system(size: fontSize, weight: .semibold))
-            .monospacedDigit()
+            .notchFont(fontSize, weight: .semibold)
             .foregroundStyle(downloadTint)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
@@ -58,7 +57,7 @@ struct DownloadRing: View {
                 Spinner(tint: downloadTint, line: line)
             }
             Image(systemName: "arrow.down")
-                .font(.system(size: diameter * 0.38, weight: .bold))
+                .notchFont(diameter * 0.38, weight: .bold)
                 .foregroundStyle(downloadTint)
         }
         .frame(width: diameter, height: diameter)
@@ -83,13 +82,13 @@ struct DownloadExpandedView: View {
                 VStack(alignment: .leading, spacing: 6 * s) {
                     HStack(spacing: 6 * s) {
                         Text(item.name)
-                            .font(.system(size: 13 * s, weight: .semibold))
+                            .notchFont(13 * s, weight: .semibold)
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .truncationMode(.middle)
                         if summary.items.count > 1 {
                             Text("+\(summary.items.count - 1) more")
-                                .font(.system(size: 11 * s, weight: .medium))
+                                .notchFont(11 * s, weight: .medium)
                                 .foregroundStyle(NotchColor.secondaryText)
                                 .fixedSize()
                         }
@@ -97,8 +96,7 @@ struct DownloadExpandedView: View {
                     ProgressBar(fraction: item.fraction)
                         .frame(height: 5 * s)
                     Text(detail(item))
-                        .font(.system(size: 11 * s, weight: .medium))
-                        .monospacedDigit()
+                        .notchFont(11 * s, weight: .medium)
                         .foregroundStyle(NotchColor.secondaryText)
                         .lineLimit(1)
                 }

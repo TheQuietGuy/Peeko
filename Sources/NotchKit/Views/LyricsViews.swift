@@ -6,8 +6,8 @@ import SwiftUI
 /// Lyrics are set in the system font, in the theme's voice of it (Rounded on Glass, Mono on Dot
 /// Matrix, Expanded on Brutal, Condensed on Neon): still SF, tuned for reading at small sizes.
 /// Brutal leans a little bolder.
-private func lyricFont(_ size: CGFloat, brutal: Bool) -> Font {
-    .system(size: size, weight: brutal ? .bold : .semibold)
+private func lyricFont(_ size: CGFloat, bold: Bool, theme: NotchTheme) -> Font {
+    theme.font(size: size, weight: bold ? .bold : .semibold)
 }
 
 /// The line of the song being sung now, sliding up as the next one starts. Between lines it
@@ -23,6 +23,7 @@ struct LyricsLine: View {
     /// Each line in Latin letters, when romanisation is on (empty otherwise).
     var romanized: [String?] = []
     @Environment(\.glyph) private var glyph
+    @Environment(\.notchTheme) private var theme
 
     var body: some View {
         let info = service.info
@@ -78,14 +79,15 @@ private struct LyricText: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.brutal) private var brutal
     @Environment(\.glyph) private var glyph
+    @Environment(\.notchTheme) private var theme
     @Environment(\.neon) private var neon
 
     var body: some View {
         GeometryReader { box in
             Text(text)
-                .font(lyricFont(size, brutal: brutal))
+                .font(lyricFont(size, bold: brutal || glyph, theme: theme))
                 .foregroundStyle(color)
-                .neonGlow(color == .white ? neon : nil, scale: 0.35)
+                .themeStyled(size: size, tubeGlow: true)
                 .lineLimit(1)
                 .fixedSize()
                 .background(GeometryReader { line in
@@ -127,6 +129,7 @@ struct LyricsPage: View {
     let lyrics: SyncedLyrics
     @Environment(\.notchScale) private var s
     @Environment(\.glyph) private var glyph
+    @Environment(\.notchTheme) private var theme
     @Environment(\.neon) private var neon
     @Environment(\.brutal) private var brutal
     /// Karaoke: just the line being sung, as big as it fits.
@@ -195,7 +198,7 @@ struct LyricsPage: View {
     private func row(for line: SyncedLyrics.Line, index: Int, current: Int?, info: NowPlayingInfo?, at date: Date,
                      shift: TimeInterval) -> some View {
         let size = 15 * s
-        let font = lyricFont(size, brutal: brutal)
+        let font = lyricFont(size, bold: brutal || glyph, theme: theme)
         let text = model.romanizedLine(index) ?? line.text
         if line.text.isEmpty {
             // An instrumental break: three dots that fill as it passes.
@@ -216,11 +219,11 @@ struct LyricsPage: View {
                           isPlaying: info?.isPlaying == true)
                     // Rebuilt when the song pauses, resumes or jumps (a seek sets a new sample time).
                     .id("\(index)-\(info?.isPlaying == true)-\(info?.sampledAt?.timeIntervalSinceReferenceDate ?? 0)")
-                    // Neon: the line being sung glows in the tube's colour.
-                    .neonGlow(neon, scale: 0.4 * s)
+                    // The line being sung in the theme's style: dots, frost, plate or a glow in the tube's colour.
+                    .themeStyled(size: size, tubeGlow: true)
                 if let translated = model.translatedLine(index) {
                     Text(translated)
-                        .font(.system(size: size * 0.78, weight: .medium))
+                        .notchFont(size * 0.78, weight: .medium)
                         .foregroundStyle(.white.opacity(0.6))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -234,6 +237,7 @@ struct LyricsPage: View {
                 .foregroundStyle(.white.opacity(index < (current ?? -1) ? 0.3 : 0.5))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+                .themeStyled(size: size, glows: false)
                 .scaleEffect(0.94, anchor: .leading)
         }
     }
@@ -343,7 +347,7 @@ private struct LyricsTools: View {
             tool("minus", "Lyrics are early: show them later") { model.nudgeLyrics(by: -0.25) }
             // "≈": the timing is guessed from plain lyrics, so the buttons around it matter more.
             Text((lyrics.estimated ? "≈" : "") + (offset == 0 ? "0s" : String(format: "%+.2fs", offset)))
-                .font(.system(size: 9 * s, weight: .semibold).monospacedDigit())
+                .font(.system(size: 9 * s, weight: .semibold))
                 .foregroundStyle(offset == 0 ? NotchColor.secondaryText : .white)
                 .help(lyrics.estimated ? "Approximate timing, guessed from plain lyrics. Nudge with − and +" : "How far this song's lyrics are moved")
             tool("plus", "Lyrics are late: show them sooner") { model.nudgeLyrics(by: 0.25) }
@@ -368,7 +372,7 @@ private struct LyricsTools: View {
                 Button("Wrong Lyrics? Hide for This Song") { model.hideLyricsForSong() }
             } label: {
                 Image(systemName: copied ? "checkmark" : "ellipsis")
-                    .font(.system(size: 10 * s, weight: .semibold))
+                    .notchFont(10 * s, weight: .semibold)
                     .foregroundStyle(.white.opacity(0.75))
                     .frame(width: 20 * s, height: 15 * s)
                     .contentShape(Rectangle())
@@ -384,7 +388,7 @@ private struct LyricsTools: View {
     private func tool(_ symbol: String, _ help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 10 * s, weight: .semibold))
+                .notchFont(10 * s, weight: .semibold)
                 .foregroundStyle(.white.opacity(0.75))
                 .frame(width: 20 * s, height: 15 * s)
                 .contentShape(Rectangle())
@@ -465,20 +469,20 @@ struct LyricCard: View {
                     .frame(width: 64, height: 64)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.system(size: 19, weight: .bold))
-                        Text(artist).font(.system(size: 16, weight: .medium)).opacity(0.75)
+                        Text(title).notchFont(19, weight: .bold)
+                        Text(artist).notchFont(16, weight: .medium).opacity(0.75)
                     }
                     .lineLimit(1)
                 }
                 Spacer(minLength: 24)
                 Text(line)
-                    .font(.system(size: 40, weight: .bold))
+                    .notchFont(40, weight: .bold)
                     .tracking(-0.6)
                     .lineSpacing(2)
                     .minimumScaleFactor(0.5)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 24)
-                Text("Peeko").font(.system(size: 14, weight: .semibold)).opacity(0.6)
+                Text("Peeko").notchFont(14, weight: .semibold).opacity(0.6)
             }
             .foregroundStyle(.white)
             .padding(36)

@@ -123,7 +123,7 @@ private struct PipEye: View {
                 if sleeper {
                     // A bead of sweat.
                     Image(systemName: "drop.fill")
-                        .font(.system(size: 5 * scale))
+                        .notchFont(5 * scale)
                         .foregroundStyle(NeonPalette.cyan)
                         .offset(x: 6 * scale, y: -4 * scale)
                 }

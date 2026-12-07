@@ -54,12 +54,12 @@ struct CompactView: View {
         case .timer:
             let mode = model.timer.timer?.mode ?? .plain
             Image(systemName: mode.symbol)
-                .font(.system(size: scale.fontSize + 1, weight: .semibold))
+                .notchFont(scale.fontSize + 1, weight: .semibold)
                 .foregroundStyle(mode.tint)
                 .accessibilityLabel(Text(mode.title))
         case .stopwatch:
             Image(systemName: "stopwatch.fill")
-                .font(.system(size: scale.fontSize + 1, weight: .semibold))
+                .notchFont(scale.fontSize + 1, weight: .semibold)
                 .foregroundStyle(NotchColor.orange)
                 .accessibilityLabel(Text("Stopwatch"))
         case .call:
@@ -68,7 +68,7 @@ struct CompactView: View {
                     .accessibilityLabel(Text(session.appName))
             } else {
                 Image(systemName: model.calls.session?.usesCamera == true ? "video.fill" : "phone.fill")
-                    .font(.system(size: scale.fontSize, weight: .semibold))
+                    .notchFont(scale.fontSize, weight: .semibold)
                     .foregroundStyle(NotchColor.green)
                     .accessibilityLabel(Text("On Call"))
             }
@@ -76,7 +76,7 @@ struct CompactView: View {
             DownloadCompactIcon(fontSize: scale.fontSize)
         case .aiUsage:
             Image(systemName: "sparkles")
-                .font(.system(size: scale.fontSize, weight: .semibold))
+                .notchFont(scale.fontSize, weight: .semibold)
                 .foregroundStyle(NotchColor.orange)
                 .accessibilityLabel(Text("AI Agent Usage"))
         case .stats:
@@ -97,8 +97,7 @@ struct CompactView: View {
         case .timer:
             if let timer = model.timer.timer {
                 CountdownText(timer: timer)
-                    .font(.system(size: scale.fontSize, weight: .semibold))
-                    .monospacedDigit()
+                    .notchFont(scale.fontSize, weight: .semibold)
                     .foregroundStyle(timer.mode.tint.opacity(timer.isPaused ? 0.6 : 1))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -107,8 +106,7 @@ struct CompactView: View {
             let isRunning = model.stopwatch.stopwatch?.isRunning == true
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 Text(TimeFormatting.clock(model.stopwatch.elapsed(at: context.date)))
-                    .font(.system(size: scale.fontSize, weight: .semibold))
-                    .monospacedDigit()
+                    .notchFont(scale.fontSize, weight: .semibold)
                     .foregroundStyle(NotchColor.orange.opacity(isRunning ? 1 : 0.6))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -116,8 +114,7 @@ struct CompactView: View {
         case .call:
             if let session = model.calls.session {
                 Text(session.startDate, style: .timer)
-                    .font(.system(size: scale.fontSize, weight: .semibold))
-                    .monospacedDigit()
+                    .notchFont(scale.fontSize, weight: .semibold)
                     .foregroundStyle(session.isCall ? NotchColor.green : NotchColor.orange)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -153,21 +150,21 @@ struct MinimalView: View {
                 TimerRing(model: model, diameter: inner)
             case .stopwatch:
                 Image(systemName: "stopwatch.fill")
-                    .font(.system(size: diameter * 0.4, weight: .semibold))
+                    .notchFont(diameter * 0.4, weight: .semibold)
                     .foregroundStyle(NotchColor.orange)
             case .call:
                 Image(systemName: model.calls.session?.usesCamera == true ? "video.fill" : "phone.fill")
-                    .font(.system(size: diameter * 0.36, weight: .semibold))
+                    .notchFont(diameter * 0.36, weight: .semibold)
                     .foregroundStyle(model.calls.session?.isCall == false ? NotchColor.orange : NotchColor.green)
             case .download:
                 DownloadRing(fraction: model.downloadProgress.summary.fraction, diameter: inner)
             case .stats:
                 Image(systemName: "gauge.with.dots.needle.33percent")
-                    .font(.system(size: diameter * 0.4, weight: .semibold))
+                    .notchFont(diameter * 0.4, weight: .semibold)
                     .foregroundStyle(NotchColor.green)
             case .aiUsage:
                 Image(systemName: "sparkles")
-                    .font(.system(size: diameter * 0.4, weight: .semibold))
+                    .notchFont(diameter * 0.4, weight: .semibold)
                     .foregroundStyle(NotchColor.orange)
             }
         }
@@ -191,7 +188,7 @@ private struct TimerRing: View {
                     .stroke(mode.tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Image(systemName: mode.symbol)
-                    .font(.system(size: diameter * 0.42, weight: .bold))
+                    .notchFont(diameter * 0.42, weight: .bold)
                     .foregroundStyle(mode.tint)
             }
             .frame(width: diameter, height: diameter)

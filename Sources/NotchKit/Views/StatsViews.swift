@@ -25,12 +25,11 @@ struct StatsCompactValue: View {
     var body: some View {
         VStack(alignment: alignment, spacing: 0) {
             Text(caption)
-                .font(.system(size: max(7, fontSize * 0.55), weight: .bold))
+                .notchFont(max(7, fontSize * 0.55), weight: .bold)
                 .kerning(0.3)
                 .foregroundStyle(NotchColor.secondaryText)
             Text(share.map(StatsMath.percent) ?? "–")
-                .font(.system(size: fontSize * 0.9, weight: .semibold))
-                .monospacedDigit()
+                .notchFont(fontSize * 0.9, weight: .semibold)
                 .foregroundStyle(share.map { (level ?? StatsMath.level($0)).tint } ?? NotchColor.secondaryText)
         }
         .lineLimit(1)
@@ -81,7 +80,7 @@ private struct StatsHeader: View {
             let on = model.settings.statsEnabled
             Button { model.settings.statsEnabled.toggle() } label: {
                 Label("Memory and CPU beside the camera", systemImage: on ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 11 * s, weight: .semibold))
+                    .notchFont(11 * s, weight: .semibold)
                     .foregroundStyle(on ? NotchColor.green : NotchColor.secondaryText)
                     .contentShape(Rectangle())
             }
@@ -93,8 +92,7 @@ private struct StatsHeader: View {
             Label("Up \(StatsMath.duration(details.uptime))", systemImage: "clock")
                 .foregroundStyle(NotchColor.secondaryText)
         }
-        .font(.system(size: 10.5 * s, weight: .semibold))
-        .monospacedDigit()
+        .notchFont(10.5 * s, weight: .semibold)
         .lineLimit(1)
     }
 }
@@ -192,11 +190,10 @@ private struct NetworkCard: View {
     private func rate(_ symbol: String, _ text: String, tint: Color) -> some View {
         HStack(spacing: 4 * s) {
             Image(systemName: symbol)
-                .font(.system(size: 10 * s, weight: .bold))
+                .notchFont(10 * s, weight: .bold)
                 .foregroundStyle(tint)
             Text(text)
                 .font(.system(size: 13 * s, weight: .semibold, design: .rounded))
-                .monospacedDigit()
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -299,14 +296,13 @@ private struct TopAppsCard: View {
             ForEach(processes) { process in
                 HStack(spacing: 4 * s) {
                     Text(process.name)
-                        .font(.system(size: 10.5 * s, weight: .medium))
+                        .notchFont(10.5 * s, weight: .medium)
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 4 * s)
                     Text("\(Int((process.cpu * 100).rounded()))%")
-                        .font(.system(size: 10.5 * s, weight: .semibold))
-                        .monospacedDigit()
+                        .notchFont(10.5 * s, weight: .semibold)
                         .foregroundStyle(process.cpu >= 0.8 ? NotchColor.orange : NotchColor.secondaryText)
                 }
             }
@@ -327,7 +323,7 @@ private struct StatsCard<Content: View>: View {
         let shape = RoundedRectangle(cornerRadius: (brutal ? 8 : 14) * s, style: .continuous)
         VStack(alignment: .leading, spacing: 3 * s) {
             Label(title, systemImage: symbol)
-                .font(.system(size: 10 * s, weight: brutal ? .bold : .semibold))
+                .notchFont(10 * s, weight: brutal ? .bold : .semibold)
                 .foregroundStyle(brutal ? BrutalPalette.edge : NotchColor.secondaryText)
                 .lineLimit(1)
             content()
@@ -347,8 +343,7 @@ private struct BigValue: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 20 * s, weight: .semibold, design: .rounded))
-            .monospacedDigit()
+            .numeral(size: 20 * s, weight: .semibold)
             .foregroundStyle(tint)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
@@ -359,7 +354,6 @@ private struct BigValue: View {
 private extension Text {
     func detailStyle(_ s: CGFloat) -> some View {
         font(.system(size: 9.5 * s, weight: .medium))
-            .monospacedDigit()
             .foregroundStyle(NotchColor.secondaryText)
             .lineLimit(1)
             .minimumScaleFactor(0.75)
@@ -481,8 +475,7 @@ struct StatsWidget: View {
                     Label(ready ? StatsMath.rate(snapshot.networkIn) : "–", systemImage: "arrow.down")
                     Label(ready ? StatsMath.rate(snapshot.networkOut) : "–", systemImage: "arrow.up")
                 }
-                .font(.system(size: 10.5 * s, weight: .semibold))
-                .monospacedDigit()
+                .notchFont(10.5 * s, weight: .semibold)
                 .foregroundStyle(NotchColor.secondaryText)
                 .lineLimit(1)
             }
@@ -497,12 +490,11 @@ struct StatsWidget: View {
         VStack(alignment: .leading, spacing: 4 * s) {
             HStack {
                 Text(title)
-                    .font(.system(size: 11 * s, weight: .semibold))
+                    .notchFont(11 * s, weight: .semibold)
                     .foregroundStyle(NotchColor.secondaryText)
                 Spacer(minLength: 6 * s)
                 Text(value)
-                    .font(.system(size: 13 * s, weight: .semibold))
-                    .monospacedDigit()
+                    .notchFont(13 * s, weight: .semibold)
                     .foregroundStyle(.white)
             }
             StatsBar(share: share, level: level)

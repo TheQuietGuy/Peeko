@@ -32,9 +32,9 @@ struct AlertView: View {
             AlertRow(cameraGap: cameraGap) {
                 HStack(spacing: 6 * s) {
                     Image(systemName: symbol)
-                        .font(.system(size: 15 * s, weight: .medium))
+                        .notchFont(15 * s, weight: .medium)
                     Text(name)
-                        .font(.system(size: 13 * s, weight: .semibold))
+                        .notchFont(13 * s, weight: .semibold)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
@@ -62,7 +62,7 @@ struct AlertView: View {
         case .level(let kind, let value, let muted):
             AlertRow(cameraGap: cameraGap) {
                 Image(systemName: Self.levelSymbol(kind, value: value, muted: muted))
-                    .font(.system(size: 15 * s, weight: .semibold))
+                    .notchFont(15 * s, weight: .semibold)
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 24 * s, alignment: .leading)
             } trailing: {
@@ -185,7 +185,7 @@ private struct AlertRow<Leading: View, Trailing: View>: View {
             .padding(.horizontal, edge)
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .font(.system(size: 14 * s, weight: .semibold))
+        .notchFont(14 * s, weight: .semibold)
         .foregroundStyle(.white)
         .lineLimit(1)
     }
@@ -200,7 +200,6 @@ private struct BatteryLabel: View {
     var body: some View {
         HStack(spacing: 6 * s) {
             Text("\(level)%")
-                .monospacedDigit()
                 .foregroundStyle(tint)
             BatteryGlyph(level: level, isCharging: isCharging, color: tint, width: 27 * s)
         }
@@ -214,7 +213,7 @@ private struct WavingHand: View {
 
     var body: some View {
         Text(verbatim: "\u{1F44B}")
-            .font(.system(size: 17 * s))
+            .notchFont(17 * s)
             .phaseAnimator(reduceMotion ? [0.0] : [0.0, 20, -8, 20, -8, 14, 0, 0, 0]) { hand, angle in
                 hand.rotationEffect(.degrees(angle), anchor: UnitPoint(x: 0.7, y: 0.85))
             } animation: { _ in
@@ -240,7 +239,7 @@ private struct TimerFinishedView: View {
         let mode = model.timer.timer?.mode ?? .plain
         HStack(spacing: 12 * s) {
             Image(systemName: "bell.fill")
-                .font(.system(size: 24 * s, weight: .semibold))
+                .notchFont(24 * s, weight: .semibold)
                 .foregroundStyle(mode.tint)
                 .phaseAnimator([0.0, -16, 14, -10, 8, 0, 0, 0]) { bell, angle in
                     bell.rotationEffect(.degrees(angle), anchor: .top)
@@ -250,10 +249,10 @@ private struct TimerFinishedView: View {
                 .frame(width: 44 * s)
             VStack(alignment: .leading, spacing: 0) {
                 Text(mode.title)
-                    .font(.system(size: 13 * s, weight: .semibold))
+                    .notchFont(13 * s, weight: .semibold)
                     .foregroundStyle(mode.tint)
                 Text(Self.headline(mode))
-                    .font(.system(size: 26 * s, weight: .semibold))
+                    .notchFont(26 * s, weight: .semibold)
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -318,9 +317,9 @@ private struct TrayDropZone: View {
         HStack(alignment: .center, spacing: 8 * s) {
             VStack(alignment: .leading, spacing: 6 * s) {
                 Image(systemName: "tray.and.arrow.down.fill")
-                    .font(.system(size: 17 * s, weight: .semibold))
+                    .notchFont(17 * s, weight: .semibold)
                 Text(isTargeted ? "Keep in Tray" : "Files Tray")
-                    .font(.system(size: 12 * s, weight: .semibold))
+                    .notchFont(12 * s, weight: .semibold)
                     .contentTransition(.opacity)
             }
             .foregroundStyle(NotchColor.blue)
@@ -372,11 +371,11 @@ private struct AirDropZone: View {
         let shape = RoundedRectangle(cornerRadius: 20 * s, style: .continuous)
         VStack(alignment: .leading, spacing: 6 * s) {
             Image(systemName: "dot.radiowaves.up.forward")
-                .font(.system(size: 17 * s, weight: .semibold))
+                .notchFont(17 * s, weight: .semibold)
                 .foregroundStyle(NotchColor.blue)
                 .symbolEffect(.variableColor.iterative, isActive: isTargeted)
             Text(isTargeted ? "Send with AirDrop" : "AirDrop")
-                .font(.system(size: 12 * s, weight: .semibold))
+                .notchFont(12 * s, weight: .semibold)
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -427,7 +426,7 @@ private struct AgentRequestView: View {
                 Spacer(minLength: 0)
                 Button("Ask in \(request.agent)") { model.answerAgent(.ask) }
                     .buttonStyle(.plain)
-                    .font(.system(size: 10.5 * s, weight: .medium))
+                    .notchFont(10.5 * s, weight: .medium)
                     .foregroundStyle(NotchColor.secondaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -471,21 +470,21 @@ private struct AgentRequestView: View {
                 .padding(.leading, -6 * s)
                 .help("Home. The request keeps waiting")
             Image(systemName: "terminal.fill")
-                .font(.system(size: 13 * s, weight: .semibold))
+                .notchFont(13 * s, weight: .semibold)
                 .foregroundStyle(NotchColor.orange)
             Text(request.agent)
-                .font(.system(size: 13 * s, weight: .semibold))
+                .notchFont(13 * s, weight: .semibold)
                 .foregroundStyle(.white)
             if !request.project.isEmpty {
                 Text(request.project)
-                    .font(.system(size: 12 * s, weight: .medium))
+                    .notchFont(12 * s, weight: .medium)
                     .foregroundStyle(NotchColor.secondaryText)
                     .truncationMode(.middle)
             }
             if showsTitle {
                 Spacer(minLength: 4 * s)
                 Text(request.title)
-                    .font(.system(size: 12 * s, weight: .medium))
+                    .notchFont(12 * s, weight: .medium)
                     .foregroundStyle(NotchColor.secondaryText)
             }
         }
@@ -504,7 +503,7 @@ private struct AgentButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12.5 * s, weight: .semibold))
+                .notchFont(12.5 * s, weight: .semibold)
                 .foregroundStyle(prominent ? .black : .white.opacity(0.9))
                 .frame(maxWidth: .infinity)
                 .frame(height: 28 * s)

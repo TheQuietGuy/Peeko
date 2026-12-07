@@ -46,7 +46,7 @@ struct ElongatedHomeBody: View {
         .overlay {
             if widgets.isEmpty {
                 Text("Nothing live right now")
-                    .font(.system(size: 13 * s, weight: .medium))
+                    .notchFont(13 * s, weight: .medium)
                     .foregroundStyle(NotchColor.secondaryText)
             }
         }
@@ -124,7 +124,7 @@ private struct RoundButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size * 0.42, weight: .bold))
+                .notchFont(size * 0.42, weight: .bold)
                 .foregroundStyle(.white)
                 .frame(width: size, height: size)
                 .background(Circle().fill(filled ? NotchColor.blue : Color.white.opacity(isHovering ? 0.2 : 0.12)))
@@ -156,10 +156,10 @@ private struct MusicWidget: View {
                 .accessibilityLabel(Text("Open player"))
                 VStack(alignment: .leading, spacing: 2 * s) {
                     Text(info?.title ?? "")
-                        .font(.system(size: 13.5 * s, weight: .bold))
+                        .notchFont(13.5 * s, weight: .bold)
                         .foregroundStyle(.white)
                     Text(info?.artist.isEmpty == false ? info?.artist ?? "" : service.appName ?? "")
-                        .font(.system(size: 11 * s, weight: .medium))
+                        .notchFont(11 * s, weight: .medium)
                         .foregroundStyle(NotchColor.secondaryText)
                     HStack(spacing: 14 * s) {
                         GlyphButton(symbol: info?.isPlaying == true ? "pause.fill" : "play.fill", size: 15 * s, label: info?.isPlaying == true ? "Pause" : "Play") {
@@ -185,8 +185,7 @@ private struct MusicWidget: View {
                         Spacer()
                         Text(duration.map { TimeFormatting.remaining(elapsed: elapsed, duration: $0) } ?? "--:--")
                     }
-                    .font(.system(size: 9.5 * s, weight: .medium))
-                    .monospacedDigit()
+                    .notchFont(9.5 * s, weight: .medium)
                     .foregroundStyle(NotchColor.secondaryText)
                 }
             }
@@ -223,10 +222,10 @@ private struct MirrorWidget: View {
                 } else {
                     VStack(spacing: 5 * s) {
                         Image(systemName: "web.camera")
-                            .font(.system(size: 19 * s, weight: .regular))
+                            .notchFont(19 * s, weight: .regular)
                             .foregroundStyle(.white.opacity(0.9))
                         Text("Mirror")
-                            .font(.system(size: 10 * s, weight: .semibold))
+                            .notchFont(10 * s, weight: .semibold)
                             .foregroundStyle(NotchColor.secondaryText)
                     }
                 }
@@ -260,7 +259,7 @@ private struct CalendarWidget: View {
             HStack(alignment: .top, spacing: 12 * s) {
                 Button { model.showTab(.calendar) } label: {
                     Text(day.formatted(.dateTime.month(.abbreviated)))
-                        .font(.system(size: 22 * s, weight: .bold))
+                        .notchFont(22 * s, weight: .bold)
                         .foregroundStyle(.white)
                         .fixedSize()
                 }
@@ -379,11 +378,10 @@ private struct DayFace: View {
         let weekend = Calendar.current.isDateInWeekend(day)
         VStack(spacing: 1 * s) {
             Text(day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                .font(.system(size: 8 * s, weight: .bold))
+                .notchFont(8 * s, weight: .bold)
                 .foregroundStyle(isSelected ? NotchColor.blue : NotchColor.secondaryText)
             Text(day.formatted(.dateTime.day(.twoDigits)))
-                .font(.system(size: 15 * s, weight: isSelected ? .bold : .medium))
-                .monospacedDigit()
+                .notchFont(15 * s, weight: isSelected ? .bold : .medium)
                 .foregroundStyle(isSelected ? NotchColor.blue : (weekend ? NotchColor.red.opacity(0.75) : .white.opacity(isPast ? 0.4 : 0.9)))
             Circle()
                 .fill(isToday && !isSelected ? NotchColor.blue : (hasEvents && !isSelected ? Color.white.opacity(0.45) : .clear))
@@ -403,9 +401,9 @@ private struct DayEvents: View {
         if events.isEmpty {
             HStack(spacing: 6 * s) {
                 Image(systemName: "calendar.badge.checkmark")
-                    .font(.system(size: 11 * s))
+                    .notchFont(11 * s)
                 Text("No events for this day")
-                    .font(.system(size: 11 * s, weight: .medium))
+                    .notchFont(11 * s, weight: .medium)
             }
             .foregroundStyle(NotchColor.secondaryText)
             .frame(maxWidth: .infinity)
@@ -421,11 +419,10 @@ private struct DayEvents: View {
                             Button { open(event) } label: {
                                 VStack(alignment: .leading, spacing: 0) {
                                     Text(event.title)
-                                        .font(.system(size: 11.5 * s, weight: .semibold))
+                                        .notchFont(11.5 * s, weight: .semibold)
                                         .foregroundStyle(.white)
                                     Text(CalendarRules.timeRange(for: event, at: now))
-                                        .font(.system(size: 9.5 * s, weight: .medium))
-                                        .monospacedDigit()
+                                        .notchFont(9.5 * s, weight: .medium)
                                         .foregroundStyle(event.isHappening(at: now) ? NotchColor.green : NotchColor.secondaryText)
                                 }
                                 .lineLimit(1)
@@ -452,7 +449,7 @@ private struct JoinButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 10.5 * scale, weight: .bold))
+            .notchFont(10.5 * scale, weight: .bold)
             .foregroundStyle(.white)
             .padding(.horizontal, 10 * scale)
             .frame(height: 22 * scale)
@@ -492,7 +489,6 @@ private struct TimerWidget: View {
                 Button { model.expand(.activity(.timer)) } label: {
                     CountdownText(timer: timer)
                         .numeral(size: 34 * s, weight: .light)
-                        .monospacedDigit()
                         .foregroundStyle(timer.isPaused ? NotchColor.secondaryText : .white)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
@@ -516,7 +512,7 @@ private struct TimerWidget: View {
                     Text(":").foregroundStyle(NotchColor.secondaryText)
                     Wheel(value: $seconds, range: 0..<60, unit: "s")
                 }
-                .font(.system(size: 13 * s, weight: .semibold))
+                .notchFont(13 * s, weight: .semibold)
                 VStack(spacing: 6 * s) {
                     QuickTime(label: "1m") { set(60) }
                     QuickTime(label: "5m") { set(300) }
@@ -548,7 +544,7 @@ private struct QuickTime: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(.system(size: 9.5 * s, weight: .bold))
+                .notchFont(9.5 * s, weight: .bold)
                 .foregroundStyle(.white)
                 .frame(width: 26 * s, height: 26 * s)
                 .background(Circle().fill(Color.white.opacity(isHovering ? 0.2 : 0.12)))
@@ -575,9 +571,8 @@ private struct Wheel: View {
                 ForEach(range, id: \.self) { number in
                     HStack(alignment: .firstTextBaseline, spacing: 1 * s) {
                         Text(String(format: "%02d", number))
-                            .monospacedDigit()
                         Text(unit)
-                            .font(.system(size: 8 * s, weight: .semibold))
+                            .notchFont(8 * s, weight: .semibold)
                             .foregroundStyle(NotchColor.secondaryText)
                     }
                     .foregroundStyle(.white)
@@ -636,11 +631,11 @@ private struct TodosWidget: View {
         VStack(alignment: .leading, spacing: 6 * s) {
             HStack(spacing: 6 * s) {
                 Image(systemName: "plus.circle")
-                    .font(.system(size: 12 * s, weight: .semibold))
+                    .notchFont(12 * s, weight: .semibold)
                     .foregroundStyle(isTyping ? NotchColor.blue : NotchColor.secondaryText)
                 TextField("New task…", text: $draft)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 12 * s, weight: .medium))
+                    .notchFont(12 * s, weight: .medium)
                     .foregroundStyle(.white)
                     .focused($isTyping)
                     .onSubmit {
@@ -687,14 +682,14 @@ private struct TodoRow: View {
         HStack(spacing: 7 * s) {
             Button(action: toggle) {
                 Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 13 * s))
+                    .notchFont(13 * s)
                     .foregroundStyle(item.isDone ? NotchColor.blue : NotchColor.secondaryText)
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel(Text(item.isDone ? "Mark \(item.title) as not done" : "Complete \(item.title)"))
             Text(item.title)
-                .font(.system(size: 11.5 * s, weight: .medium))
+                .notchFont(11.5 * s, weight: .medium)
                 .strikethrough(item.isDone, color: NotchColor.secondaryText)
                 .foregroundStyle(item.isDone ? NotchColor.secondaryText : .white)
                 .lineLimit(1)
@@ -702,7 +697,7 @@ private struct TodoRow: View {
             if isHovering {
                 Button(action: remove) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 8 * s, weight: .bold))
+                        .notchFont(8 * s, weight: .bold)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
                 .buttonStyle(PressableButtonStyle())

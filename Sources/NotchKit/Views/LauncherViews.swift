@@ -116,19 +116,19 @@ private struct LauncherTile: View {
         Group {
             VStack(spacing: 0) {
                 Image(systemName: Self.symbol(item, live: live))
-                    .font(.system(size: 19 * s, weight: .regular))
+                    .notchFont(19 * s, weight: .regular)
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(Self.tint(item))
                     .frame(height: 24 * s)
                 Text(item.gridTitle)
-                    .font(.system(size: 11.5 * s, weight: .medium))
+                    .notchFont(11.5 * s, weight: .medium)
                     .foregroundStyle(.white.opacity(0.92))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .padding(.top, 7 * s)
                 if model.settings.keyboardShortcutsEnabled {
                     Text(item.shortcutLabel)
-                        .font(.system(size: 9.5 * s, weight: .regular))
+                        .notchFont(9.5 * s, weight: .regular)
                         .kerning(0.5 * s)
                         .foregroundStyle(Color.white.opacity(0.38))
                         .padding(.top, 2 * s)
@@ -146,7 +146,7 @@ private struct LauncherTile: View {
                     // Ticked: already beside Home. Plus: room to add it.
                     if isSelected || !atCapacity {
                         Image(systemName: isSelected ? "checkmark.circle.fill" : "plus.circle.fill")
-                            .font(.system(size: 15 * s, weight: .semibold))
+                            .notchFont(15 * s, weight: .semibold)
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(.white, NotchColor.blue)
                             .padding(6 * s)
@@ -248,9 +248,9 @@ struct RemindersPanelBody: View {
             if reminders.items.isEmpty {
                 VStack(spacing: 6 * s) {
                     Image(systemName: "checkmark.circle")
-                        .font(.system(size: 20 * s, weight: .medium))
+                        .notchFont(20 * s, weight: .medium)
                     Text("Nothing left for today")
-                        .font(.system(size: 12 * s, weight: .medium))
+                        .notchFont(12 * s, weight: .medium)
                 }
                 .foregroundStyle(NotchColor.secondaryText)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -292,21 +292,20 @@ struct ReminderRow: View {
                 complete()
             } label: {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 16 * s, weight: .regular))
+                    .notchFont(16 * s, weight: .regular)
                     .foregroundStyle(NotchColor.accent(item.color))
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel(Text("Complete \(item.title)"))
             Text(item.title)
-                .font(.system(size: 13 * s, weight: .medium))
+                .notchFont(13 * s, weight: .medium)
                 .foregroundStyle(.white)
                 .lineLimit(1)
             Spacer(minLength: 8 * s)
             TimelineView(.everyMinute) { context in
                 if let label = ReminderRules.label(for: item, at: context.date) {
                     Text(label)
-                        .font(.system(size: 11 * s, weight: .medium))
-                        .monospacedDigit()
+                        .notchFont(11 * s, weight: .medium)
                         .foregroundStyle(label == String(localized: "Overdue") ? NotchColor.red : NotchColor.secondaryText)
                 }
             }
@@ -326,7 +325,7 @@ struct ConnectPrompt: View {
     var body: some View {
         VStack(spacing: 10 * s) {
             Text(text)
-                .font(.system(size: 13 * s, weight: .medium))
+                .notchFont(13 * s, weight: .medium)
                 .foregroundStyle(NotchColor.secondaryText)
             Button(button, action: action)
                 .buttonStyle(ChipButtonStyle(tint: tint, scale: s))

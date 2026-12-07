@@ -117,7 +117,7 @@ struct StandardHomeBody: View {
         .overlay {
             if sections.isEmpty {
                 Text("Nothing live right now")
-                    .font(.system(size: 13 * s, weight: .medium))
+                    .notchFont(13 * s, weight: .medium)
                     .foregroundStyle(NotchColor.secondaryText)
             }
         }
@@ -189,15 +189,15 @@ private struct SectionHeader: View {
     var body: some View {
         HStack(spacing: 6 * s) {
             Image(systemName: symbol)
-                .font(.system(size: 11 * s, weight: .semibold))
+                .notchFont(11 * s, weight: .semibold)
                 .foregroundStyle(tint)
             Text(title)
-                .font(.system(size: 12 * s, weight: .semibold))
+                .notchFont(12 * s, weight: .semibold)
                 .foregroundStyle(.white)
                 .lineLimit(1)
             if showsChevron {
                 Image(systemName: "chevron.forward")
-                    .font(.system(size: 9 * s, weight: .bold))
+                    .notchFont(9 * s, weight: .bold)
                     .foregroundStyle(Color.white.opacity(0.3))
             }
         }
@@ -218,9 +218,6 @@ private struct TodayHeader: View {
                 ViewThatFits(in: .horizontal) {
                     SectionHeader(symbol: "calendar", tint: NotchColor.red, title: LocalizedStringKey(context.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))), showsChevron: showsChevron)
                     SectionHeader(symbol: "calendar", tint: NotchColor.red, title: LocalizedStringKey(context.date.formatted(.dateTime.weekday(.abbreviated).day())), showsChevron: showsChevron)
-                    // Brutal's wide letters: the short date in standard width rather than "Mo…".
-                    SectionHeader(symbol: "calendar", tint: NotchColor.red, title: LocalizedStringKey(context.date.formatted(.dateTime.weekday(.abbreviated).day())), showsChevron: showsChevron)
-                        .fontWidth(.standard)
                 }
             }
             Spacer(minLength: 4 * s)
@@ -229,10 +226,9 @@ private struct TodayHeader: View {
                     Image(systemName: weather.symbolName)
                         .symbolRenderingMode(.multicolor)
                     Text(weather.temperatureLabel)
-                        .monospacedDigit()
                         .foregroundStyle(.white)
                 }
-                .font(.system(size: 11 * s, weight: .semibold))
+                .notchFont(11 * s, weight: .semibold)
                 .fixedSize()
                 .help("\(weather.city): \(weather.summary)")
                 .accessibilityElement(children: .ignore)
@@ -274,7 +270,7 @@ private struct LiveCard: View {
         .overlay(alignment: .topTrailing) {
             if opensFullView && !compact {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 9 * s, weight: .bold))
+                    .notchFont(9 * s, weight: .bold)
                     .foregroundStyle(Color.white.opacity(isHovering ? 0.7 : 0.3))
                     .padding(10 * s)
                     .accessibilityHidden(true)
@@ -339,7 +335,6 @@ private struct LiveAIUsage: View {
         let tint = remaining.map { $0 > 25 ? NotchColor.green : NotchColor.yellow } ?? NotchColor.secondaryText
         let value = Text(remaining.map { "\(Int($0.rounded()))%" } ?? "–")
             .font(.system(size: (compact ? 15 : 22) * s, weight: .semibold, design: .rounded))
-            .monospacedDigit()
             .foregroundStyle(tint)
         if compact {
             HStack(spacing: 8 * s) {
@@ -347,7 +342,7 @@ private struct LiveAIUsage: View {
                 Spacer(minLength: 4 * s)
                 HStack(alignment: .firstTextBaseline, spacing: 3 * s) {
                     value
-                    Text("left").font(.system(size: 10 * s, weight: .medium)).foregroundStyle(NotchColor.secondaryText)
+                    Text("left").notchFont(10 * s, weight: .medium).foregroundStyle(NotchColor.secondaryText)
                 }
             }
         } else {
@@ -356,11 +351,11 @@ private struct LiveAIUsage: View {
                 Spacer(minLength: 6 * s)
                 HStack(alignment: .firstTextBaseline, spacing: 4 * s) {
                     value
-                    Text("left").font(.system(size: 11 * s, weight: .medium)).foregroundStyle(NotchColor.secondaryText)
+                    Text("left").notchFont(11 * s, weight: .medium).foregroundStyle(NotchColor.secondaryText)
                 }
                 if let reset = windows.compactMap(\.resetsAt).filter({ $0 > Date() }).min() {
                     Text("Resets \(reset, style: .relative)")
-                        .font(.system(size: 10 * s, weight: .medium))
+                        .notchFont(10 * s, weight: .medium)
                         .foregroundStyle(NotchColor.secondaryText)
                         .lineLimit(1)
                 }
@@ -379,10 +374,10 @@ private struct LiveCardTitle: View {
     var body: some View {
         HStack(spacing: 6 * s) {
             Image(systemName: symbol)
-                .font(.system(size: 11 * s, weight: .semibold))
+                .notchFont(11 * s, weight: .semibold)
                 .foregroundStyle(tint)
             Text(title)
-                .font(.system(size: 12 * s, weight: .semibold))
+                .notchFont(12 * s, weight: .semibold)
                 .foregroundStyle(.white)
                 .lineLimit(1)
         }
@@ -401,12 +396,11 @@ private struct LiveReading: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(caption)
-                .font(.system(size: 8 * s, weight: .bold))
+                .notchFont(8 * s, weight: .bold)
                 .kerning(0.3)
                 .foregroundStyle(NotchColor.secondaryText)
             Text(share.map(StatsMath.percent) ?? "–")
                 .font(.system(size: size * s, weight: .semibold, design: .rounded))
-                .monospacedDigit()
                 .foregroundStyle(share.map { (level ?? StatsMath.level($0)).tint } ?? NotchColor.secondaryText)
         }
         .lineLimit(1)
@@ -427,19 +421,18 @@ private struct LiveCall: View {
                 AppIconView(icon: model.calls.appIcon, symbol: session.isCall ? "phone.fill" : "mic.fill", tint: tint, size: (compact ? 24 : 30) * s)
                 VStack(alignment: .leading, spacing: 1 * s) {
                     Text(session.appName)
-                        .font(.system(size: (compact ? 12 : 13) * s, weight: .semibold))
+                        .notchFont((compact ? 12 : 13) * s, weight: .semibold)
                         .foregroundStyle(.white)
                     if let message = model.calls.hangUpMessage {
                         Text(message)
-                            .font(.system(size: 10 * s, weight: .medium))
+                            .notchFont(10 * s, weight: .medium)
                             .foregroundStyle(NotchColor.secondaryText)
                     } else {
                         HStack(spacing: 4 * s) {
                             Text(session.isCall ? "On Call" : "Mic")
                             Text(session.startDate, style: .timer)
-                                .monospacedDigit()
                         }
-                        .font(.system(size: (compact ? 10.5 : 11) * s, weight: .medium))
+                        .notchFont((compact ? 10.5 : 11) * s, weight: .medium)
                         .foregroundStyle(tint)
                     }
                 }
@@ -459,7 +452,7 @@ private struct LiveCall: View {
                     HStack(spacing: 8 * s) {
                         if session.usesCamera {
                             Image(systemName: "video.fill")
-                                .font(.system(size: 11 * s, weight: .semibold))
+                                .notchFont(11 * s, weight: .semibold)
                                 .foregroundStyle(NotchColor.green)
                                 .accessibilityLabel(Text("Camera in use"))
                         }
@@ -566,12 +559,11 @@ private struct LiveClock<Clock: View>: View {
                     }
                     Image(systemName: symbol)
                 }
-                .font(.system(size: 10 * s, weight: .semibold))
+                .notchFont(10 * s, weight: .semibold)
                 .foregroundStyle(NotchColor.secondaryText)
                 .lineLimit(1)
                 clock
-                    .font(.system(size: 18 * s, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
+                    .numeral(size: 18 * s, weight: .semibold)
                     .foregroundStyle(NotchColor.orange.opacity(isPaused ? 0.6 : 1))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -614,10 +606,10 @@ private struct LiveMusic: View {
             .accessibilityLabel(Text("Open player"))
             VStack(alignment: .leading, spacing: (compact ? 0 : 2) * s) {
                 Text(info?.title ?? "")
-                    .font(.system(size: (compact ? 12 : 12.5) * s, weight: .semibold))
+                    .notchFont((compact ? 12 : 12.5) * s, weight: .semibold)
                     .foregroundStyle(.white)
                 Text(info?.artist.isEmpty == false ? info?.artist ?? "" : service.appName ?? "")
-                    .font(.system(size: 10.5 * s))
+                    .notchFont(10.5 * s)
                     .foregroundStyle(NotchColor.secondaryText)
             }
             .lineLimit(1)
@@ -689,14 +681,13 @@ private struct CalendarSection: View {
                         if let event = CalendarRules.nextEvent(in: calendar.events, at: context.date) {
                             VStack(alignment: .leading, spacing: 6 * s) {
                                 Text(event.title)
-                                    .font(.system(size: 13 * s, weight: .semibold))
+                                    .notchFont(13 * s, weight: .semibold)
                                     .foregroundStyle(.white)
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text(CalendarRules.relativeLabel(for: event, at: context.date))
-                                    .font(.system(size: 11 * s, weight: .medium))
-                                    .monospacedDigit()
+                                    .notchFont(11 * s, weight: .medium)
                                     .foregroundStyle(event.isHappening(at: context.date) ? NotchColor.green : NotchColor.secondaryText)
                                     .lineLimit(1)
                             }
@@ -715,7 +706,7 @@ private struct CalendarSection: View {
 
     private func message(_ text: LocalizedStringKey) -> some View {
         Text(text)
-            .font(.system(size: 11 * s, weight: .medium))
+            .notchFont(11 * s, weight: .medium)
             .foregroundStyle(NotchColor.secondaryText)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)

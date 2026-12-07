@@ -157,7 +157,19 @@ value, a detail line and a 4 pt bar in the same colours. Readings every 2 s; dis
 
 ## Type
 
-SF Pro (system font) throughout. All changing numbers use monospaced digits so they don't jitter.
+Each theme has its own bundled typeface (SIL Open Font License, in Support/Fonts), set with
+`.notchFont(size, weight:)` and `.numeral(size:weight:)`; Settings keeps SF Pro.
+
+| Theme | Face | Notes |
+|---|---|---|
+| Black | Bricolage Grotesque | Optical size follows the point size: plain when small, ink traps when big |
+| Glass | Outfit | Airy geometric |
+| Brutal | Space Grotesk | Big numbers always bold |
+| Dot Matrix | Doto | Round dots; never lighter than bold, heaviest and 15 % bigger under 15 pt |
+| Neon | Tilt Neon | One weight, drawn 6 % bigger |
+
+Tabular digits are built into every theme font, so changing numbers don't jitter. Don't add
+`.monospacedDigit()` in the notch: it rebuilds the font and drops the weight axis.
 
 | Use | Size / weight |
 |---|---|

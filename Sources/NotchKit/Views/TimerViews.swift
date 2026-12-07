@@ -35,8 +35,7 @@ struct SlidingRuler: View {
                         let lit = Double(minute) <= shown + 0.001
                         if minute % 5 == 0 {
                             Text("\(minute)")
-                                .font(.system(size: 12 * s, weight: .semibold))
-                                .monospacedDigit()
+                                .notchFont(12 * s, weight: .semibold)
                                 .foregroundStyle(tint.opacity(lit ? 1 : 0.35))
                                 .fixedSize()
                                 .position(x: x, y: 8 * s)
@@ -168,7 +167,7 @@ private struct FocusToday: View {
                 .help("Copy a card of this week's focus, with your badges")
                 .accessibilityLabel(Text("Copy focus card"))
             }
-            .font(.system(size: 10 * s, weight: .semibold))
+            .notchFont(10 * s, weight: .semibold)
             .foregroundStyle(NotchColor.secondaryText)
             .fixedSize()
             .accessibilityElement(children: .combine)
@@ -212,7 +211,6 @@ struct TimerPanelBody: View {
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(bigText(mode))
                         .numeral(size: 40 * s, weight: .thin)
-                        .monospacedDigit()
                         .foregroundStyle(tint)
                         .contentTransition(.numericText())
                         .lineLimit(1)
@@ -220,7 +218,7 @@ struct TimerPanelBody: View {
                         .animation(.snappy(duration: 0.2), value: bigText(mode))
                     if mode == .focus {
                         Text("then a \(model.settings.breakMinutes) min break")
-                            .font(.system(size: 10 * s, weight: .medium))
+                            .notchFont(10 * s, weight: .medium)
                             .foregroundStyle(NotchColor.secondaryText)
                             .fixedSize()
                         FocusToday(model: model)
@@ -232,7 +230,7 @@ struct TimerPanelBody: View {
                         } label: {
                             Label(model.settings.focusSound == .off ? "No sound" : model.settings.focusSound.title,
                                   systemImage: model.settings.focusSound == .off ? "speaker.slash" : "waveform")
-                                .font(.system(size: 10 * s, weight: .semibold))
+                                .notchFont(10 * s, weight: .semibold)
                                 .foregroundStyle(NotchColor.secondaryText)
                         }
                         .menuStyle(.borderlessButton)
@@ -271,7 +269,7 @@ private struct ModeTab: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 13 * s, weight: .semibold))
+                .notchFont(13 * s, weight: .semibold)
                 .foregroundStyle(isSelected ? .white : NotchColor.secondaryText)
                 .padding(.horizontal, 8 * s)
                 .frame(height: 28 * s)
@@ -292,7 +290,7 @@ private struct StartButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15 * scale, weight: .semibold))
+            .notchFont(15 * scale, weight: .semibold)
             .foregroundStyle(NotchColor.orange)
             .padding(.horizontal, 22 * scale)
             .frame(height: 34 * scale)
@@ -330,10 +328,9 @@ private struct RunningClock<Time: View>: View {
             Spacer(minLength: 8 * s)
             HStack(alignment: .firstTextBaseline, spacing: 8 * s) {
                 Text(label)
-                    .font(.system(size: 14 * s, weight: .medium))
+                    .notchFont(14 * s, weight: .medium)
                 time
                     .numeral(size: 46 * s, weight: .thin)
-                    .monospacedDigit()
                     .lineLimit(1)
                     .fixedSize()
             }
@@ -380,7 +377,7 @@ struct FocusBloom: View {
         TimelineView(.periodic(from: .now, by: 20)) { context in
             let stage = Self.stage(timer.progress(at: context.date))
             Image(systemName: ["circle.fill", "leaf", "leaf.fill", "camera.macro"][stage])
-                .font(.system(size: [5, 12, 14, 17][stage] * s, weight: .semibold))
+                .notchFont([5, 12, 14, 17][stage] * s, weight: .semibold)
                 .foregroundStyle(stage == 3 ? NeonPalette.pink : NotchColor.green)
                 .neonGlow(stage == 3 ? NeonPalette.pink : nil, scale: 0.4 * s)
                 .frame(width: 20 * s)
@@ -431,7 +428,7 @@ struct FocusCard: View {
         let top = max(week.max() ?? 0, 1)
         let total = week.reduce(0, +)
         VStack(alignment: .leading, spacing: 18) {
-            Text("This week in focus").font(.system(size: 18, weight: .semibold)).opacity(0.7)
+            Text("This week in focus").notchFont(18, weight: .semibold).opacity(0.7)
             Text(total >= 60 ? "\(total / 60) h \(total % 60) min" : "\(total) min")
                 .font(.system(size: 44, weight: .bold).width(.condensed))
                 .foregroundStyle(NeonPalette.cyan)
@@ -444,25 +441,25 @@ struct FocusCard: View {
                             .frame(width: 30, height: max(4, 110 * CGFloat(minutes) / CGFloat(top)))
                             .neonGlow(minutes > 0 ? NeonPalette.pink : nil, scale: 0.5)
                         Text(Calendar.current.date(byAdding: .day, value: index - 6, to: .now)?.formatted(.dateTime.weekday(.narrow)) ?? "")
-                            .font(.system(size: 13, weight: .semibold)).opacity(0.6)
+                            .notchFont(13, weight: .semibold).opacity(0.6)
                     }
                 }
             }
             .frame(height: 140, alignment: .bottom)
             if streak > 1 {
-                Label("\(streak) days in a row", systemImage: "flame.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(NotchColor.orange)
+                Label("\(streak) days in a row", systemImage: "flame.fill").notchFont(16, weight: .semibold).foregroundStyle(NotchColor.orange)
             }
             if !badges.isEmpty {
                 HStack(spacing: 8) {
                     ForEach(badges, id: \.self) { badge in
                         Label(badge.title, systemImage: badge.symbol)
-                            .font(.system(size: 12, weight: .semibold))
+                            .notchFont(12, weight: .semibold)
                             .padding(.horizontal, 9).padding(.vertical, 5)
                             .background(Capsule().strokeBorder(NeonPalette.violet, lineWidth: 1))
                     }
                 }
             }
-            Text("Peeko").font(.system(size: 14, weight: .semibold)).opacity(0.5)
+            Text("Peeko").notchFont(14, weight: .semibold).opacity(0.5)
         }
         .foregroundStyle(.white)
         .padding(32)

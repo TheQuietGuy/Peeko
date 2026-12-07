@@ -6,6 +6,17 @@ Notch until 1.4.0), newest first. The format follows
 [Semantic Versioning](https://semver.org/): new features bump the middle number, fixes bump the
 last one.
 
+## [3.0.5] - 2026-12-07
+
+### Changed
+- **Every theme has its own typeface**, bundled with Peeko, in place of variations of the
+  system font: Bricolage Grotesque for Black (plain when small, with ink traps when big), Outfit for Glass, Space Grotesk for Brutal, Doto for Dot Matrix
+  (round LED dots, so numbers look like a display) and Tilt Neon for Neon (letters bent like
+  glass tube). They're used across the notch: numbers, lyrics, labels and the scrolling song
+  title. Brutal's big numbers are always bold, like a poster, and Dot Matrix uses its biggest
+  dots for small text so it stays readable. Settings keeps the system font. All five are free under the SIL Open Font License,
+  included in the app.
+
 ## [3.0.0] - 2026-12-07 — The Neon Fun update
 
 ### Added
@@ -31,6 +42,9 @@ last one.
 - **Every theme has its own typeface**, all versions of Apple's system font: Black stays SF
   Pro, Glass is Rounded, Brutal is Expanded like a poster, Dot Matrix is Mono throughout, and
   Neon is Condensed like tube lettering. Lyrics follow the theme too.
+- **Numbers and lyrics are drawn in the theme's style**, like a display: Dot Matrix makes them
+  out of dots, Glass frosts them, Brutal gives them a hard shadow, and Neon makes them glow
+  (only the line being sung, so the rest stays calm). Timers, temperatures and stats follow too.
 - **Neon Runner** (⌃⌥Q, in the grid): a one-button game in the notch. Click to run, click to
   jump the blocks; it speeds up as you go and remembers your best.
 - **Teleprompter** (⌃⌥V): your Notes, large, scrolling past a reading line at a speed you set.

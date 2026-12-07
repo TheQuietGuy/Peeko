@@ -17,8 +17,8 @@ struct ArcadePanelBody: View {
         VStack(spacing: 6 * s) {
             HStack {
                 Spacer()
-                Text("\(game.score)").font(.system(size: 12 * s, weight: .bold).monospacedDigit()).foregroundStyle(tube)
-                Text("Best \(best)").font(.system(size: 11 * s, weight: .medium).monospacedDigit()).foregroundStyle(NotchColor.secondaryText)
+                Text("\(game.score)").font(.system(size: 12 * s, weight: .bold)).foregroundStyle(tube)
+                Text("Best \(best)").font(.system(size: 11 * s, weight: .medium)).foregroundStyle(NotchColor.secondaryText)
             }
             TimelineView(.animation(minimumInterval: 1 / 60, paused: !playing || model.isOutOfSight)) { context in
                 Canvas { canvas, size in
@@ -29,7 +29,7 @@ struct ArcadePanelBody: View {
             .overlay {
                 if !playing {
                     Text(game.isOver ? "Game over · click to run again" : "Click to run, click to jump")
-                        .font(.system(size: 12 * s, weight: .semibold))
+                        .notchFont(12 * s, weight: .semibold)
                         .padding(.horizontal, 10 * s).padding(.vertical, 5 * s)
                         .background(Capsule().fill(.black.opacity(0.6)))
                 }
@@ -112,7 +112,7 @@ struct PrompterPanelBody: View {
             GeometryReader { box in
                 TimelineView(.animation(minimumInterval: 1 / 30, paused: !playing || model.isOutOfSight)) { context in
                     Text(text.isEmpty ? "Write your script in Notes, then come back here." : text)
-                        .font(.system(size: 20 * s, weight: .semibold))
+                        .notchFont(20 * s, weight: .semibold)
                         .foregroundStyle(text.isEmpty ? NotchColor.secondaryText : .white)
                         .neonGlow(text.isEmpty ? nil : neon, scale: 0.15 * s)
                         .frame(width: box.size.width, alignment: .leading)
@@ -143,7 +143,7 @@ struct PrompterPanelBody: View {
                 control(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play") { playing.toggle(); last = nil }
                 control("backward.end.fill", "Back to the start") { offset = 0 }
                 control("tortoise.fill", "Slower") { speed = max(10, speed - 5) }
-                Text("\(Int(speed))").font(.system(size: 10 * s, weight: .semibold).monospacedDigit()).foregroundStyle(NotchColor.secondaryText)
+                Text("\(Int(speed))").font(.system(size: 10 * s, weight: .semibold)).foregroundStyle(NotchColor.secondaryText)
                 control("hare.fill", "Faster") { speed = min(90, speed + 5) }
             }
         }
@@ -152,7 +152,7 @@ struct PrompterPanelBody: View {
 
     private func control(_ symbol: String, _ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 11 * s, weight: .semibold)).frame(width: 24 * s, height: 18 * s).contentShape(Rectangle())
+            Image(systemName: symbol).notchFont(11 * s, weight: .semibold).frame(width: 24 * s, height: 18 * s).contentShape(Rectangle())
         }
         .buttonStyle(PressableButtonStyle())
         .help(label)

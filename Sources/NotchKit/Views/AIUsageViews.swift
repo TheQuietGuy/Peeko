@@ -23,12 +23,12 @@ public struct AIUsagePanelBody: View {
                             .fill(!visible.isEmpty ? NotchColor.green : NotchColor.yellow)
                             .frame(width: 6 * s, height: 6 * s)
                         Text("Checked \(lastUpdatedText(last))")
-                            .font(.system(size: 11 * s))
+                            .notchFont(11 * s)
                             .foregroundStyle(NotchColor.secondaryText)
                     }
                 } else {
                     Text("AI Agent Usage & Rate Limits")
-                        .font(.system(size: 11 * s, weight: .medium))
+                        .notchFont(11 * s, weight: .medium)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
 
@@ -44,10 +44,10 @@ public struct AIUsagePanelBody: View {
                                 .scaleEffect(0.7)
                         } else {
                             Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 10 * s, weight: .medium))
+                                .notchFont(10 * s, weight: .medium)
                         }
                         Text(ai.isRefreshing ? "Refreshing…" : "Refresh")
-                            .font(.system(size: 11 * s, weight: .medium))
+                            .notchFont(11 * s, weight: .medium)
                     }
                     .padding(.horizontal, 8 * s)
                     .padding(.vertical, 3 * s)
@@ -104,19 +104,19 @@ public struct AIUsagePanelBody: View {
             // Title row
             HStack(spacing: 8 * s) {
                 Image(systemName: usage.provider.symbolName)
-                    .font(.system(size: 13 * s, weight: .semibold))
+                    .notchFont(13 * s, weight: .semibold)
                     .foregroundStyle(usage.provider.brandColor)
                     .frame(width: 20 * s, height: 20 * s)
                     .background(usage.provider.brandColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 5 * s))
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(usage.provider.displayName)
-                        .font(.system(size: 12 * s, weight: .semibold))
+                        .notchFont(12 * s, weight: .semibold)
                         .foregroundStyle(.white)
 
                     if let plan = usage.plan {
                         Text(plan)
-                            .font(.system(size: 10 * s))
+                            .notchFont(10 * s)
                             .foregroundStyle(NotchColor.secondaryText)
                     }
                 }
@@ -128,10 +128,10 @@ public struct AIUsagePanelBody: View {
 
             HStack(alignment: .top) {
                 Text("Models")
-                    .font(.system(size: 11 * s, weight: .medium))
+                    .notchFont(11 * s, weight: .medium)
                 Spacer()
                 Text(usage.model ?? (usage.windows.isEmpty ? "Not reported" : "Shared quota — not per-model usage"))
-                    .font(.system(size: 11 * s))
+                    .notchFont(11 * s)
                     .foregroundStyle(NotchColor.secondaryText)
                     .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
@@ -148,11 +148,11 @@ public struct AIUsagePanelBody: View {
             } else if case .active = usage.status {
                 HStack {
                     Text("Rate limits / Quota:")
-                        .font(.system(size: 11 * s))
+                        .notchFont(11 * s)
                         .foregroundStyle(NotchColor.secondaryText)
                     Spacer()
                     Text("Not available from provider")
-                        .font(.system(size: 11 * s))
+                        .notchFont(11 * s)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
             }
@@ -166,14 +166,14 @@ public struct AIUsagePanelBody: View {
             HStack {
                 if let cost = usage.costEstimate {
                     Text("Today's cost: \(cost)")
-                        .font(.system(size: 10 * s, weight: .medium))
+                        .notchFont(10 * s, weight: .medium)
                         .foregroundStyle(NotchColor.green)
                 }
 
                 Spacer()
 
                 Text(usage.attribution)
-                    .font(.system(size: 9 * s))
+                    .notchFont(9 * s)
                     .foregroundStyle(NotchColor.secondaryText.opacity(0.7))
                     .lineLimit(1)
             }
@@ -192,11 +192,11 @@ public struct AIUsagePanelBody: View {
             HStack {
                 HStack(spacing: 4 * s) {
                     Text(window.name)
-                        .font(.system(size: 11 * s, weight: .medium))
+                        .notchFont(11 * s, weight: .medium)
                         .foregroundStyle(.white)
                     if window.isEstimated {
                         Text("est.")
-                            .font(.system(size: 9 * s))
+                            .notchFont(9 * s)
                             .foregroundStyle(NotchColor.yellow)
                             .padding(.horizontal, 3 * s)
                             .background(NotchColor.yellow.opacity(0.15), in: Capsule())
@@ -207,17 +207,15 @@ public struct AIUsagePanelBody: View {
 
                 if let remaining = window.remainingPercent {
                     Text("\(Int(remaining.rounded()))% left")
-                        .font(.system(size: 11 * s, weight: .semibold))
-                        .monospacedDigit()
+                        .notchFont(11 * s, weight: .semibold)
                         .foregroundStyle(quotaTint(forRemaining: remaining))
                 } else if let count = window.usedCount, let limit = window.limitCount {
                     Text("\(count) / \(limit)")
-                        .font(.system(size: 11 * s))
-                        .monospacedDigit()
+                        .notchFont(11 * s)
                         .foregroundStyle(NotchColor.secondaryText)
                 } else {
                     Text("Not available")
-                        .font(.system(size: 10 * s))
+                        .notchFont(10 * s)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
             }
@@ -241,13 +239,12 @@ public struct AIUsagePanelBody: View {
                 HStack {
                     if let localTime = window.localResetTimeString() {
                         Text("Resets \(localTime)")
-                            .font(.system(size: 9 * s))
+                            .notchFont(9 * s)
                             .foregroundStyle(NotchColor.secondaryText)
                     }
                     Spacer()
                     Text(resetText)
-                        .font(.system(size: 9 * s, weight: .medium))
-                        .monospacedDigit()
+                        .notchFont(9 * s, weight: .medium)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
             }
@@ -267,11 +264,10 @@ public struct AIUsagePanelBody: View {
             if let total = tokens.totalTokens {
                 VStack(alignment: .trailing, spacing: 1) {
                     Text("Total")
-                        .font(.system(size: 9 * s))
+                        .notchFont(9 * s)
                         .foregroundStyle(NotchColor.secondaryText)
                     Text(AITokenBreakdown.formatCount(total))
-                        .font(.system(size: 10 * s, weight: .semibold))
-                        .monospacedDigit()
+                        .notchFont(10 * s, weight: .semibold)
                         .foregroundStyle(.white)
                 }
             }
@@ -282,11 +278,10 @@ public struct AIUsagePanelBody: View {
     private func tokenMetric(_ label: String, count: Int?) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label)
-                .font(.system(size: 9 * s))
+                .notchFont(9 * s)
                 .foregroundStyle(NotchColor.secondaryText)
             Text(count.map { AITokenBreakdown.formatCount($0) } ?? "–")
-                .font(.system(size: 10 * s, weight: .medium))
-                .monospacedDigit()
+                .notchFont(10 * s, weight: .medium)
                 .foregroundStyle(.white)
         }
     }
@@ -296,7 +291,7 @@ public struct AIUsagePanelBody: View {
         switch status {
         case .active:
             Text("Active")
-                .font(.system(size: 10 * s, weight: .medium))
+                .notchFont(10 * s, weight: .medium)
                 .foregroundStyle(NotchColor.green)
                 .padding(.horizontal, 6 * s)
                 .padding(.vertical, 2 * s)
@@ -305,7 +300,7 @@ public struct AIUsagePanelBody: View {
             HStack(spacing: 3 * s) {
                 ProgressView().controlSize(.small).scaleEffect(0.6)
                 Text("Checking…")
-                    .font(.system(size: 9 * s))
+                    .notchFont(9 * s)
                     .foregroundStyle(NotchColor.secondaryText)
             }
         case .unconfigured:
@@ -313,7 +308,7 @@ public struct AIUsagePanelBody: View {
                 model.openSettings(.codingAssistants)
             } label: {
                 Text("Set up")
-                    .font(.system(size: 10 * s, weight: .semibold))
+                    .notchFont(10 * s, weight: .semibold)
                     .foregroundStyle(NotchColor.blue)
                     .padding(.horizontal, 6 * s)
                     .padding(.vertical, 2 * s)
@@ -322,17 +317,17 @@ public struct AIUsagePanelBody: View {
             .buttonStyle(.plain)
         case .signedOut(let msg):
             Text("Sign in: \(msg)")
-                .font(.system(size: 9 * s))
+                .notchFont(9 * s)
                 .foregroundStyle(NotchColor.orange)
                 .lineLimit(1)
         case .offline(let msg):
             Text("Offline: \(msg)")
-                .font(.system(size: 9 * s))
+                .notchFont(9 * s)
                 .foregroundStyle(NotchColor.secondaryText)
                 .lineLimit(1)
         case .error(let msg), .unavailable(let msg):
             Text(msg)
-                .font(.system(size: 9 * s))
+                .notchFont(9 * s)
                 .foregroundStyle(NotchColor.red)
                 .lineLimit(1)
         }
@@ -347,17 +342,17 @@ public struct AIUsagePanelBody: View {
     private func emptyStateView(_ message: String) -> some View {
         VStack(spacing: 8 * s) {
             Image(systemName: "sparkles")
-                .font(.system(size: 24 * s))
+                .notchFont(24 * s)
                 .foregroundStyle(NotchColor.secondaryText)
             Text(message)
-                .font(.system(size: 12 * s))
+                .notchFont(12 * s)
                 .foregroundStyle(NotchColor.secondaryText)
                 .multilineTextAlignment(.center)
             if !model.aiUsage.isRefreshing {
                 ForEach(AIProvider.allCases.filter { model.settings.selectedAIProviders.contains($0) }, id: \.self) { provider in
                     if let usage = model.aiUsage.usages[provider], !usage.status.isSuccess {
                         Text("\(provider.displayName): \(usage.status.statusDescription)")
-                            .font(.system(size: 10 * s))
+                            .notchFont(10 * s)
                             .foregroundStyle(NotchColor.secondaryText)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -397,16 +392,15 @@ public struct AIUsageHomeWidget: View {
             VStack(alignment: .leading, spacing: 4 * s) {
                 HStack(spacing: 4 * s) {
                     Image(systemName: "sparkles")
-                        .font(.system(size: 11 * s, weight: .semibold))
+                        .notchFont(11 * s, weight: .semibold)
                         .foregroundStyle(NotchColor.orange)
                     Text("AI Quotas")
-                        .font(.system(size: 11 * s, weight: .semibold))
+                        .notchFont(11 * s, weight: .semibold)
                         .foregroundStyle(.white)
                     Spacer()
                     if let rem = remaining {
                         Text("\(Int(rem.rounded()))% left")
-                            .font(.system(size: 10 * s, weight: .bold))
-                            .monospacedDigit()
+                            .notchFont(10 * s, weight: .bold)
                             .foregroundStyle(rem > 25 ? NotchColor.green : NotchColor.yellow)
                     }
                 }
@@ -428,7 +422,7 @@ public struct AIUsageHomeWidget: View {
                         HStack(spacing: 2 * s) {
                             Circle().fill(usage.provider.brandColor).frame(width: 4 * s, height: 4 * s)
                             Text(usage.provider.shortName)
-                                .font(.system(size: 9 * s))
+                                .notchFont(9 * s)
                                 .foregroundStyle(NotchColor.secondaryText)
                         }
                     }
@@ -436,7 +430,7 @@ public struct AIUsageHomeWidget: View {
                     if let reset {
                         let mins = max(1, Int(reset.timeIntervalSinceNow / 60))
                         Text("resets in \(mins)m")
-                            .font(.system(size: 9 * s))
+                            .notchFont(9 * s)
                             .foregroundStyle(NotchColor.secondaryText)
                     }
                 }
@@ -468,18 +462,17 @@ public struct AIUsageElongatedWidget: View {
         Button(action: onOpen) {
             HStack(spacing: 8 * s) {
                 Image(systemName: "sparkles")
-                    .font(.system(size: 12 * s, weight: .semibold))
+                    .notchFont(12 * s, weight: .semibold)
                     .foregroundStyle(NotchColor.orange)
 
                 VStack(alignment: .leading, spacing: 2 * s) {
                     HStack(spacing: 4 * s) {
                         Text("AI Quotas")
-                            .font(.system(size: 11 * s, weight: .semibold))
+                            .notchFont(11 * s, weight: .semibold)
                             .foregroundStyle(.white)
                         if let rem = remaining {
                             Text("\(Int(rem.rounded()))% left")
-                                .font(.system(size: 10 * s, weight: .semibold))
-                                .monospacedDigit()
+                                .notchFont(10 * s, weight: .semibold)
                                 .foregroundStyle(rem > 25 ? NotchColor.green : NotchColor.yellow)
                         }
                     }
@@ -517,12 +510,11 @@ struct AIUsageCompactValue: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             Text("LEFT")
-                .font(.system(size: max(7, fontSize * 0.55), weight: .bold))
+                .notchFont(max(7, fontSize * 0.55), weight: .bold)
                 .kerning(0.3)
                 .foregroundStyle(NotchColor.secondaryText)
             Text(remaining.map { "\(Int($0.rounded()))%" } ?? "–")
-                .font(.system(size: fontSize * 0.9, weight: .semibold))
-                .monospacedDigit()
+                .notchFont(fontSize * 0.9, weight: .semibold)
                 .foregroundStyle(remaining.map { $0 > 25 ? NotchColor.green : NotchColor.yellow } ?? NotchColor.secondaryText)
         }
         .lineLimit(1)

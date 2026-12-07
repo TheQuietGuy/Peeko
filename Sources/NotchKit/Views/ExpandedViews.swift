@@ -41,7 +41,7 @@ struct NowPlayingExpandedView: View {
                 VStack(alignment: .leading, spacing: 2 * s) {
                     MediaTitle(title: info?.title ?? "", isPlaying: info?.isPlaying == true, fontSize: 15 * s)
                     Text(info?.artist.isEmpty == false ? info?.artist ?? "" : service.appName ?? "")
-                        .font(.system(size: 13 * s))
+                        .notchFont(13 * s)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
                 .lineLimit(1)
@@ -111,7 +111,7 @@ private struct AudioOutputPicker: View {
         } label: {
             // Headphones show themselves; anything else gets the AirPlay audio symbol.
             Image(systemName: output.currentDevice.flatMap { $0.isBluetooth ? $0.symbol : nil } ?? "airplayaudio")
-                .font(.system(size: 14 * s, weight: .semibold))
+                .notchFont(14 * s, weight: .semibold)
                 .foregroundStyle(NotchColor.secondaryText)
                 .frame(width: 26 * s, height: 26 * s)
                 .contentShape(Rectangle())
@@ -151,8 +151,7 @@ private struct ProgressRow: View {
                 Text(duration.map { TimeFormatting.remaining(elapsed: elapsed, duration: $0) } ?? "--:--")
                     .frame(width: 44 * s, alignment: .trailing)
             }
-            .font(.system(size: 11 * s, weight: .medium))
-            .monospacedDigit()
+            .notchFont(11 * s, weight: .medium)
             .foregroundStyle(NotchColor.secondaryText)
         }
     }
@@ -231,22 +230,21 @@ struct CallExpandedView: View {
                     .help("Show \(session.appName)")
                     VStack(alignment: .leading, spacing: 2 * s) {
                         Text(session.appName)
-                            .font(.system(size: 15 * s, weight: .semibold))
+                            .notchFont(15 * s, weight: .semibold)
                             .foregroundStyle(.white)
                             .lineLimit(1)
                         HStack(spacing: 6 * s) {
                             Text(session.isCall ? "On Call" : "Using Microphone")
                             Text(session.startDate, style: .timer)
-                                .monospacedDigit()
                         }
-                        .font(.system(size: 13 * s))
+                        .notchFont(13 * s)
                         .foregroundStyle(NotchColor.secondaryText)
                         .lineLimit(1)
                     }
                     Spacer(minLength: 8 * s)
                     if session.usesCamera {
                         Image(systemName: "video.fill")
-                            .font(.system(size: 12 * s, weight: .semibold))
+                            .notchFont(12 * s, weight: .semibold)
                             .foregroundStyle(NotchColor.green)
                             .accessibilityLabel(Text("Camera in use"))
                     }
@@ -262,7 +260,7 @@ struct CallExpandedView: View {
                         ) { model.microphone.toggle() }
                     } else {
                         Image(systemName: "mic.fill")
-                            .font(.system(size: 12 * s, weight: .semibold))
+                            .notchFont(12 * s, weight: .semibold)
                             .foregroundStyle(NotchColor.orange)
                             .accessibilityLabel(Text("Microphone in use"))
                     }
@@ -284,7 +282,7 @@ struct CallExpandedView: View {
                 }
                 if let message = model.calls.hangUpMessage {
                     Text(message)
-                        .font(.system(size: 10 * s, weight: .medium))
+                        .notchFont(10 * s, weight: .medium)
                         .foregroundStyle(NotchColor.secondaryText)
                         .lineLimit(1)
                 }
@@ -335,7 +333,7 @@ private struct SourceButton: View {
                         .frame(width: 16 * s, height: 16 * s)
                 }
                 Text(name)
-                    .font(.system(size: 12.5 * s, weight: .semibold))
+                    .notchFont(12.5 * s, weight: .semibold)
                     .lineLimit(1)
             }
             .foregroundStyle(isSelected ? .black : .white)
@@ -367,7 +365,7 @@ private struct OtherSourceView: View {
                 VStack(alignment: .leading, spacing: 2 * s) {
                     MediaTitle(title: source.info.title, isPlaying: source.info.isPlaying, fontSize: 15 * s)
                     Text(source.info.artist.isEmpty ? source.name : source.info.artist)
-                        .font(.system(size: 13 * s))
+                        .notchFont(13 * s)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
                 .lineLimit(1)
@@ -379,7 +377,7 @@ private struct OtherSourceView: View {
                 service.open(source)
             } label: {
                 Label("Open \(source.name)", systemImage: "arrow.up.forward.app")
-                    .font(.system(size: 13 * s, weight: .semibold))
+                    .notchFont(13 * s, weight: .semibold)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16 * s)
                     .frame(height: 32 * s)

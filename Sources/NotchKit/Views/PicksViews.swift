@@ -32,7 +32,7 @@ struct ColorsPanelBody: View {
                     }
                 } else {
                     Text("Pick a colour from anything on screen: a site, a photo, a design.")
-                        .font(.system(size: 12 * s, weight: .medium))
+                        .notchFont(12 * s, weight: .medium)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
                 Spacer(minLength: 0)
@@ -140,9 +140,9 @@ struct CountdownsPanelBody: View {
                 Button { startAdding() } label: {
                     VStack(spacing: 6 * s) {
                         Image(systemName: "plus")
-                            .font(.system(size: 20 * s, weight: .semibold))
+                            .notchFont(20 * s, weight: .semibold)
                         Text(model.picks.countdowns.isEmpty ? "Add an exam, deadline or trip" : "Add")
-                            .font(.system(size: 11 * s, weight: .medium))
+                            .notchFont(11 * s, weight: .medium)
                             .multilineTextAlignment(.center)
                     }
                     .foregroundStyle(NotchColor.secondaryText)
@@ -163,19 +163,19 @@ struct CountdownsPanelBody: View {
         return VStack(alignment: .leading, spacing: 2 * s) {
             HStack(alignment: .firstTextBaseline, spacing: 4 * s) {
                 Text(label.value)
-                    .numeral(size: 30 * s, weight: .bold, design: .rounded)
+                    .numeral(size: 30 * s, weight: .bold)
                     .foregroundStyle(tint)
                     .contentTransition(.numericText(countsDown: true))
                 Text(label.caption)
-                    .font(.system(size: 11 * s, weight: .semibold))
+                    .notchFont(11 * s, weight: .semibold)
                     .foregroundStyle(NotchColor.secondaryText)
             }
             Text(item.title)
-                .font(.system(size: 12 * s, weight: .semibold))
+                .notchFont(12 * s, weight: .semibold)
                 .foregroundStyle(.white)
                 .lineLimit(1)
             Text(item.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                .font(.system(size: 10 * s, weight: .medium))
+                .notchFont(10 * s, weight: .medium)
                 .foregroundStyle(NotchColor.secondaryText)
         }
         .padding(12 * s)
@@ -190,12 +190,12 @@ struct CountdownsPanelBody: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: 10 * s) {
             Text("New countdown")
-                .font(.system(size: 13 * s, weight: .semibold))
+                .notchFont(13 * s, weight: .semibold)
                 .foregroundStyle(.white)
             HStack(spacing: 8 * s) {
                 TextField("Name", text: $title, prompt: Text("e.g. Algorithms exam"))
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13 * s, weight: .medium))
+                    .notchFont(13 * s, weight: .medium)
                     .padding(.horizontal, 10 * s)
                     .frame(width: 200 * s, height: 28 * s)
                     .background(RoundedRectangle(cornerRadius: 8 * s, style: .continuous).fill(Color.white.opacity(0.1)))

@@ -63,6 +63,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Framewor
 cp "$BIN_DIR/DynamicNotch" "$APP/Contents/MacOS/DynamicNotch"
 cp "$BIN_DIR/libNotchMediaBridge.dylib" "$APP/Contents/Frameworks/libNotchMediaBridge.dylib"
 cp "$ROOT/Support/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cp -R "$ROOT/Support/Fonts" "$APP/Contents/Resources/Fonts"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" -e "s/__BUNDLE_ID__/$BUNDLE_ID/" \
     "$ROOT/Support/Info.plist" > "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :DNUpdatePublicKey $UPDATE_PUBLIC_KEY" "$APP/Contents/Info.plist"

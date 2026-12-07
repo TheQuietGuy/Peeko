@@ -204,7 +204,7 @@ struct ArtworkView: View {
                 ZStack {
                     Color.white.opacity(0.14)
                     Image(systemName: "music.note")
-                        .font(.system(size: size * 0.45, weight: .semibold))
+                        .notchFont(size * 0.45, weight: .semibold)
                         .foregroundStyle(.white.opacity(0.7))
                 }
             }
@@ -229,7 +229,7 @@ struct AppIconView: View {
                 .frame(width: size, height: size)
         } else {
             Image(systemName: symbol)
-                .font(.system(size: size * 0.5, weight: .semibold))
+                .notchFont(size * 0.5, weight: .semibold)
                 .foregroundStyle(tint)
                 .frame(width: size, height: size)
         }
@@ -283,7 +283,7 @@ struct CircleButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size * 0.4, weight: .semibold))
+                .notchFont(size * 0.4, weight: .semibold)
                 .foregroundStyle(foreground)
                 .frame(width: size, height: size)
                 .background(Circle().fill(background))
@@ -303,7 +303,7 @@ struct GlyphButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size, weight: .semibold))
+                .notchFont(size, weight: .semibold)
                 .foregroundStyle(.white)
                 .frame(width: size * 1.8, height: size * 1.6)
                 .contentTransition(.symbolEffect(.replace))
@@ -334,8 +334,7 @@ struct ChipButtonStyle: ButtonStyle {
         let pressed = configuration.isPressed
         let shape = RoundedRectangle(cornerRadius: 6 * scale, style: .continuous)
         return configuration.label
-            .font(.system(size: 12 * scale, weight: .bold))
-            .monospacedDigit()
+            .notchFont(12 * scale, weight: .bold)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .foregroundStyle(tint)
@@ -355,8 +354,7 @@ struct ChipButtonStyle: ButtonStyle {
 
     private func softBody(_ configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 12 * scale, weight: .semibold))
-            .monospacedDigit()
+            .notchFont(12 * scale, weight: .semibold)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .foregroundStyle(tint)
@@ -389,7 +387,7 @@ struct BatteryGlyph: View {
                     .padding(inset)
                 if isCharging {
                     Image(systemName: "bolt.fill")
-                        .font(.system(size: height * 0.72, weight: .heavy))
+                        .notchFont(height * 0.72, weight: .heavy)
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.5), radius: 0.5)
                         .frame(maxWidth: .infinity)

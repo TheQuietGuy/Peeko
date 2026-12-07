@@ -38,9 +38,9 @@ private struct WeatherCityPrompt: View {
         VStack(spacing: 10 * s) {
             Image(systemName: "cloud.sun.fill")
                 .symbolRenderingMode(.multicolor)
-                .font(.system(size: 30 * s))
+                .notchFont(30 * s)
             Text(title)
-                .font(.system(size: 14 * s, weight: .semibold))
+                .notchFont(14 * s, weight: .semibold)
                 .foregroundStyle(.white)
             HStack(spacing: 8 * s) {
                 if status == .locationDenied {
@@ -53,11 +53,11 @@ private struct WeatherCityPrompt: View {
                     .buttonStyle(QuickActionStyle(tint: NotchColor.blue, scale: s))
                 }
                 Text("or")
-                    .font(.system(size: 11 * s, weight: .medium))
+                    .notchFont(11 * s, weight: .medium)
                     .foregroundStyle(NotchColor.secondaryText)
                 TextField("City", text: $draft, prompt: Text("e.g. London"))
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13 * s, weight: .medium))
+                    .notchFont(13 * s, weight: .medium)
                     .padding(.horizontal, 10 * s)
                     .frame(width: 150 * s, height: 28 * s)
                     .background(RoundedRectangle(cornerRadius: 8 * s, style: .continuous).fill(Color.white.opacity(0.1)))
@@ -68,7 +68,7 @@ private struct WeatherCityPrompt: View {
                     .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             Text("Only the place is sent, to Open-Meteo. Change it any time in Settings.")
-                .font(.system(size: 10 * s, weight: .medium))
+                .notchFont(10 * s, weight: .medium)
                 .foregroundStyle(NotchColor.secondaryText)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -102,10 +102,10 @@ private struct WeatherMessage: View {
     var body: some View {
         VStack(spacing: 8 * s) {
             Image(systemName: status == .unavailable ? "wifi.exclamationmark" : "cloud.sun")
-                .font(.system(size: 26 * s))
+                .notchFont(26 * s)
                 .foregroundStyle(NotchColor.secondaryText)
             Text(status == .unavailable ? "Can't reach the weather right now." : "Getting the weather…")
-                .font(.system(size: 13 * s, weight: .medium))
+                .notchFont(13 * s, weight: .medium)
                 .foregroundStyle(NotchColor.secondaryText)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -159,41 +159,39 @@ private struct WeatherNowBlock: View {
             Button(action: changeCity) {
                 HStack(spacing: 4 * s) {
                     // Filled arrow: following you. Outline: a city you picked.
-                    Image(systemName: isCurrentLocation ? "location.fill" : "location").font(.system(size: 9 * s, weight: .bold))
+                    Image(systemName: isCurrentLocation ? "location.fill" : "location").notchFont(9 * s, weight: .bold)
                     Text(now.city).lineLimit(1)
                 }
-                .font(.system(size: 13 * s, weight: .semibold))
+                .notchFont(13 * s, weight: .semibold)
                 .foregroundStyle(.white)
             }
             .buttonStyle(PressableButtonStyle())
             .help("Change city")
             HStack(alignment: .center, spacing: 6 * s) {
                 Text(now.temperatureLabel)
-                    .numeral(size: 44 * s, weight: .light, design: .rounded)
-                    .monospacedDigit()
+                    .numeral(size: 44 * s, weight: .light)
                     .foregroundStyle(.white)
                     .contentTransition(.numericText())
                 Image(systemName: now.symbolName)
                     .symbolRenderingMode(.multicolor)
-                    .font(.system(size: 28 * s))
+                    .notchFont(28 * s)
             }
             Text(now.summary)
-                .font(.system(size: 12 * s, weight: .semibold))
+                .notchFont(12 * s, weight: .semibold)
                 .foregroundStyle(.white)
             if let today = forecast.today {
                 Text("H:\(Int(today.high.rounded()))°  L:\(Int(today.low.rounded()))°")
-                    .font(.system(size: 11 * s, weight: .medium))
-                    .monospacedDigit()
+                    .notchFont(11 * s, weight: .medium)
                     .foregroundStyle(NotchColor.secondaryText)
             }
             if let rain = forecast.rainAlert {
                 Label(WeatherText.rainAlert(rain, zone: forecast.timeZone), systemImage: "umbrella.fill")
-                    .font(.system(size: 10.5 * s, weight: .semibold))
+                    .notchFont(10.5 * s, weight: .semibold)
                     .foregroundStyle(WeatherText.rainBlue)
             }
             if status == .unavailable, let updatedAt {
                 Text("Offline · from \(updatedAt.formatted(date: .omitted, time: .shortened))")
-                    .font(.system(size: 9.5 * s, weight: .medium))
+                    .notchFont(9.5 * s, weight: .medium)
                     .foregroundStyle(NotchColor.orange)
             }
         }
@@ -213,18 +211,17 @@ private struct WeatherHours: View {
             ForEach(Array(hours.enumerated()), id: \.element.id) { index, hour in
                 VStack(spacing: 4 * s) {
                     Text(index == 0 && startsNow ? "Now" : WeatherText.hour(hour.time, zone: zone))
-                        .font(.system(size: 10 * s, weight: .semibold))
+                        .notchFont(10 * s, weight: .semibold)
                         .foregroundStyle(index == 0 && startsNow ? .white : NotchColor.secondaryText)
                     Image(systemName: hour.symbolName)
                         .symbolRenderingMode(.multicolor)
-                        .font(.system(size: 15 * s))
+                        .notchFont(15 * s)
                         .frame(height: 18 * s)
                     Text("\(Int(hour.temperature.rounded()))°")
-                        .font(.system(size: 12 * s, weight: .semibold))
-                        .monospacedDigit()
+                        .notchFont(12 * s, weight: .semibold)
                         .foregroundStyle(.white)
                     Text(WeatherText.rain(hour.rainChance))
-                        .font(.system(size: 9 * s, weight: .semibold))
+                        .notchFont(9 * s, weight: .semibold)
                         .foregroundStyle(WeatherText.rainBlue)
                         .frame(height: 10 * s)
                 }
@@ -264,8 +261,7 @@ private struct WeatherDetails: View {
 
     private func detail(_ symbol: String, _ text: String, tint: Color = NotchColor.secondaryText) -> some View {
         Label(text, systemImage: symbol)
-            .font(.system(size: 10.5 * s, weight: .semibold))
-            .monospacedDigit()
+            .notchFont(10.5 * s, weight: .semibold)
             .foregroundStyle(tint)
     }
 }
@@ -284,11 +280,11 @@ private struct WeatherWeek: View {
                 let isPicked = day.date == picked
                 Button { pick(day.date) } label: { VStack(spacing: 3 * s) {
                     Text(index == 0 ? "Today" : WeatherText.weekday(day.date, zone: forecast.timeZone))
-                        .font(.system(size: 10 * s, weight: .semibold))
+                        .notchFont(10 * s, weight: .semibold)
                         .foregroundStyle(isPicked ? .white : NotchColor.secondaryText)
                     Image(systemName: day.symbolName)
                         .symbolRenderingMode(.multicolor)
-                        .font(.system(size: 14 * s))
+                        .notchFont(14 * s)
                         .frame(height: 17 * s)
                     RangeBar(range: forecast.range(of: day))
                         .frame(height: 4 * s)
@@ -297,8 +293,7 @@ private struct WeatherWeek: View {
                         Text("\(Int(day.high.rounded()))°").foregroundStyle(.white)
                         Text("\(Int(day.low.rounded()))°").foregroundStyle(NotchColor.secondaryText)
                     }
-                    .font(.system(size: 11 * s, weight: .semibold))
-                    .monospacedDigit()
+                    .notchFont(11 * s, weight: .semibold)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6 * s)
@@ -342,24 +337,23 @@ struct WeatherHomeSection: View {
             VStack(alignment: .leading, spacing: 6 * s) {
                 HStack(spacing: 6 * s) {
                     Image(systemName: "cloud.sun.fill").symbolRenderingMode(.multicolor)
-                        .font(.system(size: 11 * s, weight: .semibold))
+                        .notchFont(11 * s, weight: .semibold)
                     Text(model.weather.current?.city ?? "Weather")
-                        .font(.system(size: 12 * s, weight: .semibold))
+                        .notchFont(12 * s, weight: .semibold)
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     Image(systemName: "chevron.forward")
-                        .font(.system(size: 9 * s, weight: .bold))
+                        .notchFont(9 * s, weight: .bold)
                         .foregroundStyle(Color.white.opacity(0.3))
                 }
                 if let forecast = model.weather.forecast {
                     HStack(spacing: 6 * s) {
                         Text(forecast.now.temperatureLabel)
-                            .numeral(size: 26 * s, weight: .light, design: .rounded)
-                            .monospacedDigit()
+                            .numeral(size: 26 * s, weight: .light)
                             .foregroundStyle(.white)
                         Image(systemName: forecast.now.symbolName)
                             .symbolRenderingMode(.multicolor)
-                            .font(.system(size: 18 * s))
+                            .notchFont(18 * s)
                     }
                     HStack(spacing: 10 * s) {
                         ForEach(forecast.hours.dropFirst().prefix(4)) { hour in
@@ -371,11 +365,10 @@ struct WeatherHomeSection: View {
                             }
                         }
                     }
-                    .font(.system(size: 10 * s, weight: .semibold))
-                    .monospacedDigit()
+                    .notchFont(10 * s, weight: .semibold)
                 } else {
                     Text(model.weatherNeedsCity ? "Pick a place" : "Getting the weather…")
-                        .font(.system(size: 11 * s, weight: .medium))
+                        .notchFont(11 * s, weight: .medium)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
             }

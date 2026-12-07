@@ -18,11 +18,11 @@ struct ClipboardBody: View {
                     .strokeBorder(Color.white.opacity(0.2), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
                 VStack(spacing: 6 * s) {
                     Image(systemName: "doc.on.clipboard.fill")
-                        .font(.system(size: 20 * s, weight: .semibold))
+                        .notchFont(20 * s, weight: .semibold)
                     Text("Text you copy shows up here")
-                        .font(.system(size: 12 * s, weight: .medium))
+                        .notchFont(12 * s, weight: .medium)
                     Text("Passwords are skipped. Pin a clip to keep it after you quit.")
-                        .font(.system(size: 10 * s))
+                        .notchFont(10 * s)
                         .foregroundStyle(NotchColor.secondaryText.opacity(0.8))
                 }
                 .foregroundStyle(NotchColor.secondaryText)
@@ -37,9 +37,9 @@ struct ClipboardBody: View {
                         if entries.isEmpty {
                             VStack(spacing: 4 * s) {
                                 Image(systemName: "magnifyingglass")
-                                    .font(.system(size: 16 * s, weight: .semibold))
+                                    .notchFont(16 * s, weight: .semibold)
                                 Text("No clips match “\(query)”")
-                                    .font(.system(size: 12 * s, weight: .medium))
+                                    .notchFont(12 * s, weight: .medium)
                                     .lineLimit(1)
                             }
                             .foregroundStyle(NotchColor.secondaryText)
@@ -87,11 +87,11 @@ struct ClipboardBody: View {
     private var searchField: some View {
         HStack(spacing: 7 * s) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 11 * s, weight: .semibold))
+                .notchFont(11 * s, weight: .semibold)
                 .foregroundStyle(searchFocused ? .white : NotchColor.secondaryText)
             TextField("Search clips", text: $query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 12.5 * s, weight: .medium))
+                .notchFont(12.5 * s, weight: .medium)
                 .foregroundStyle(.white)
                 .focused($searchFocused)
                 .onSubmit {
@@ -106,15 +106,14 @@ struct ClipboardBody: View {
                 }
             if !query.isEmpty {
                 Text("\(model.clipboard.history.matching(query).count)")
-                    .font(.system(size: 11 * s, weight: .semibold))
-                    .monospacedDigit()
+                    .notchFont(11 * s, weight: .semibold)
                     .foregroundStyle(NotchColor.secondaryText)
                     .contentTransition(.numericText())
                     .accessibilityLabel(Text("\(model.clipboard.history.matching(query).count) matches"))
             }
             Button { closeSearch() } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 13 * s))
+                    .notchFont(13 * s)
                     .foregroundStyle(NotchColor.secondaryText)
                     .contentShape(Circle())
             }
@@ -164,7 +163,7 @@ private struct SideButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12 * s, weight: .semibold))
+                .notchFont(12 * s, weight: .semibold)
                 .foregroundStyle(isOn ? .black : (isHovering ? .white : NotchColor.secondaryText))
                 .frame(width: 28 * s, height: 28 * s)
                 .background(Circle().fill(isOn ? Color.white : (isHovering ? Color.white.opacity(0.18) : NotchColor.buttonFill)))
@@ -192,7 +191,7 @@ private struct ClipboardCard: View {
         } label: {
             VStack(alignment: .leading, spacing: 6 * s) {
                 Text(ClipboardHistory.preview(entry.text))
-                    .font(.system(size: 12 * s, weight: .medium))
+                    .notchFont(12 * s, weight: .medium)
                     .foregroundStyle(.white)
                     .lineLimit(4)
                     .multilineTextAlignment(.leading)
@@ -215,7 +214,7 @@ private struct ClipboardCard: View {
                             .lineLimit(1)
                     }
                 }
-                .font(.system(size: 10 * s, weight: .medium))
+                .notchFont(10 * s, weight: .medium)
                 .foregroundStyle(copied ? NotchColor.green : NotchColor.secondaryText)
                 // Room for the pin and remove buttons, which sit at the end of this line.
                 .padding(.trailing, (isHovering ? 42 : 0) * s)
@@ -280,7 +279,7 @@ private struct CardButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 10 * s, weight: .semibold))
+                .notchFont(10 * s, weight: .semibold)
                 .foregroundStyle(NotchColor.secondaryText)
                 .frame(width: 18 * s, height: 18 * s)
                 .background(Circle().fill(Color.white.opacity(0.1)))
@@ -321,7 +320,7 @@ struct NoteCard: View {
             ZStack(alignment: .topLeading) {
                 if model.notes.text.isEmpty {
                     Text("Jot something down…")
-                        .font(.system(size: fontSize))
+                        .notchFont(fontSize)
                         .foregroundStyle(NotchColor.secondaryText)
                         .padding(.horizontal, 7 * s)
                         .padding(.vertical, 4 * s)
@@ -375,7 +374,7 @@ private struct FormatButton: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(.system(size: 11 * s, weight: weight))
+                .notchFont(11 * s, weight: weight)
                 .italic(italic)
                 .underline(underline)
                 .foregroundStyle(.white.opacity(0.75))

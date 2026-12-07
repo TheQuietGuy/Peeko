@@ -63,11 +63,10 @@ struct IslandRootView: View {
         .animation(reduceMotion ? nil : Motion.resize(model.settings.motionStyle), value: model.homeContent)
         .animation(reduceMotion ? nil : Motion.hover(model.settings.motionStyle), value: model.isHoveringPill)
         .environment(\.colorScheme, .dark)
-        .fontDesign(appearance.theme.fontDesign)
-        .fontWidth(appearance.theme.fontWidth)
         .environment(\.brutal, brutal)
         .environment(\.glyph, glyph)
         .environment(\.neon, neon)
+        .environment(\.notchTheme, appearance.theme)
         // No scroll bars anywhere in the notch, even when macOS shows them because a mouse is
         // connected: they'd cover content and squeeze narrow lists like the timer's wheels.
         .scrollIndicators(.never)
@@ -431,7 +430,7 @@ private struct ActivityHeader: View {
         HStack(spacing: 3 * s) {
             BackToHomeButton(model: model)
             Text(text)
-                .font(.system(size: 13 * s, weight: .semibold))
+                .notchFont(13 * s, weight: .semibold)
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .fixedSize()

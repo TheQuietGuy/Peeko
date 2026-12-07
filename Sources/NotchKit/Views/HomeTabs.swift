@@ -36,8 +36,7 @@ struct NookContainer<Content: View>: View {
                     if model.isEditingShortcuts {
                         // How many are picked, so the limit is clear before it's hit.
                         Text("\(model.featureShortcuts.count) of \(SettingsStore.maximumFeatureShortcuts)")
-                            .font(.system(size: 11 * s, weight: .medium))
-                            .monospacedDigit()
+                            .notchFont(11 * s, weight: .medium)
                             .foregroundStyle(NotchColor.secondaryText)
                             .padding(.trailing, 4 * s)
                             .help("Click features to add them beside Home, or a ticked one to remove it")
@@ -46,7 +45,7 @@ struct NookContainer<Content: View>: View {
                     } else {
                         if let visiting = Self.visiting(tab, model: model) {
                             Text(visiting.title)
-                                .font(.system(size: 12 * s, weight: .bold))
+                                .notchFont(12 * s, weight: .bold)
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
                                 .padding(.trailing, 4 * s)
@@ -95,7 +94,7 @@ struct BackToHomeButton: View {
             if let action { action() } else { model.showTab(.home) }
         } label: {
             Image(systemName: "chevron.backward")
-                .font(.system(size: 13 * s, weight: .semibold))
+                .notchFont(13 * s, weight: .semibold)
                 .foregroundStyle(.white.opacity(isHovering ? 1 : 0.85))
                 .frame(width: 24 * s, height: 24 * s)
                 .background(Circle().fill(Color.white.opacity(isHovering ? 0.14 : 0)))
@@ -134,9 +133,9 @@ private struct UpdatePill: View {
                         if expanded {
                             HStack(spacing: 3 * s) {
                                 Image(systemName: "arrow.down")
-                                    .font(.system(size: 9 * s, weight: .heavy))
+                                    .notchFont(9 * s, weight: .heavy)
                                 Text(installs ? "Update" : "Download")
-                                    .font(.system(size: 10.5 * s, weight: .semibold))
+                                    .notchFont(10.5 * s, weight: .semibold)
                                     .fixedSize()
                             }
                             .foregroundStyle(.black)
@@ -149,7 +148,7 @@ private struct UpdatePill: View {
                             // The same size as the grid and Settings icons beside it; white
                             // instead of grey so it still stands out.
                             Image(systemName: "arrow.down.circle.fill")
-                                .font(.system(size: 12 * s, weight: .semibold))
+                                .notchFont(12 * s, weight: .semibold)
                                 .foregroundStyle(.white)
                                 .transition(.opacity.combined(with: .scale(scale: 0.8)))
                         }
@@ -176,7 +175,7 @@ private struct UpdatePill: View {
                     ProgressView().controlSize(.mini)
                     Text("Updating…")
                 }
-                .font(.system(size: 11 * s, weight: .semibold))
+                .notchFont(11 * s, weight: .semibold)
                 .foregroundStyle(NotchColor.secondaryText)
                 .padding(.horizontal, 9 * s)
                 .frame(height: 22 * s)
@@ -252,7 +251,7 @@ private struct LauncherButton: View {
             if isOpen { model.showTab(.home) } else { model.showTab(.launcher) }
         } label: {
             Image(systemName: "square.grid.2x2")
-                .font(.system(size: 12 * s, weight: .semibold))
+                .notchFont(12 * s, weight: .semibold)
                 .foregroundStyle(isOpen ? .white : NotchColor.secondaryText)
                 .frame(width: 26 * s, height: 22 * s)
                 .background(Capsule().fill(isOpen ? NotchColor.buttonFill : .clear))
@@ -384,7 +383,7 @@ private struct CustomShortcutButton: View {
             if isEditing {
                 Button(action: onRemove) {
                     Image(systemName: "minus.circle.fill")
-                        .font(.system(size: 10 * s, weight: .bold))
+                        .notchFont(10 * s, weight: .bold)
                         .symbolRenderingMode(.palette)
                         .foregroundStyle(.white, NotchColor.red)
                         .frame(width: 14 * s, height: 14 * s)
@@ -395,8 +394,7 @@ private struct CustomShortcutButton: View {
                 .accessibilityLabel(Text("Remove \(item.title)"))
             } else if badge > 0 {
                 Text("\(badge)")
-                    .font(.system(size: 8 * s, weight: .bold))
-                    .monospacedDigit()
+                    .notchFont(8 * s, weight: .bold)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 3 * s)
                     .frame(minWidth: 12 * s, minHeight: 12 * s)
@@ -418,7 +416,7 @@ private struct DoneButton: View {
     var body: some View {
         Button(action: action) {
             Text("Done")
-                .font(.system(size: 11 * s, weight: .semibold))
+                .notchFont(11 * s, weight: .semibold)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 10 * s)
                 .frame(height: 22 * s)
@@ -440,7 +438,7 @@ private struct SettingsButton: View {
             model.onOpenSettings?()
         } label: {
             Image(systemName: "gearshape.fill")
-                .font(.system(size: 12 * s, weight: .semibold))
+                .notchFont(12 * s, weight: .semibold)
                 .foregroundStyle(NotchColor.secondaryText)
                 .frame(width: 22 * s, height: 22 * s)
         }
@@ -514,8 +512,7 @@ private struct QuickActionLabel: View {
 
     private var softBody: some View {
         configuration.label
-            .font(.system(size: 12 * scale, weight: .semibold))
-            .monospacedDigit()
+            .notchFont(12 * scale, weight: .semibold)
             .lineLimit(1)
             .foregroundStyle(tint)
             .padding(.horizontal, 9 * scale)
@@ -536,8 +533,7 @@ private struct QuickActionLabel: View {
         let pressed = configuration.isPressed
         let shape = RoundedRectangle(cornerRadius: 6 * scale, style: .continuous)
         return configuration.label
-            .font(.system(size: 12 * scale, weight: .bold))
-            .monospacedDigit()
+            .notchFont(12 * scale, weight: .bold)
             .lineLimit(1)
             .foregroundStyle(tint)
             .padding(.horizontal, 9 * scale)
@@ -565,7 +561,7 @@ struct TrayBody: View {
         VStack(alignment: .leading, spacing: 6 * s) {
             if let message = model.tray.statusMessage {
                 Text(message)
-                    .font(.system(size: 10 * s))
+                    .notchFont(10 * s)
                     .foregroundStyle(.orange)
             }
             contents
@@ -580,11 +576,11 @@ struct TrayBody: View {
                     .strokeBorder(Color.white.opacity(0.2), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
                 VStack(spacing: 6 * s) {
                     Image(systemName: "tray.and.arrow.down.fill")
-                        .font(.system(size: 22 * s, weight: .semibold))
+                        .notchFont(22 * s, weight: .semibold)
                     Text("Drag files onto the notch to keep them here")
-                        .font(.system(size: 13 * s, weight: .medium))
+                        .notchFont(13 * s, weight: .medium)
                     Text("They stay until you quit, or pin one to keep it. Your originals aren't touched.")
-                        .font(.system(size: 10 * s))
+                        .notchFont(10 * s)
                 }
                 .foregroundStyle(NotchColor.secondaryText)
             }
@@ -635,7 +631,7 @@ private struct TrayActionButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12 * s, weight: .semibold))
+                .notchFont(12 * s, weight: .semibold)
                 .foregroundStyle(NotchColor.secondaryText)
                 .frame(width: 28 * s, height: 28 * s)
                 .background(Circle().fill(NotchColor.buttonFill))
@@ -662,7 +658,7 @@ struct TrayItemView: View {
                 .aspectRatio(contentMode: .fit)
                 .frame(width: 48 * s, height: 48 * s)
             Text(item.name)
-                .font(.system(size: 10 * s, weight: .medium))
+                .notchFont(10 * s, weight: .medium)
                 .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -678,7 +674,7 @@ struct TrayItemView: View {
                     withAnimation(.snappy(duration: 0.25)) { model.tray.togglePin(item.id) }
                 } label: {
                     Image(systemName: item.isPinned ? "pin.fill" : "pin")
-                        .font(.system(size: 9.5 * s, weight: .bold))
+                        .notchFont(9.5 * s, weight: .bold)
                         .foregroundStyle(item.isPinned ? NotchColor.orange : .white.opacity(0.85))
                         .frame(width: 18 * s, height: 18 * s)
                         .background(Circle().fill(Color.black.opacity(0.75)))
@@ -699,7 +695,7 @@ struct TrayItemView: View {
                             .fill(Color.black.opacity(0.75))
                             .frame(width: 18 * s, height: 18 * s)
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 15 * s))
+                            .notchFont(15 * s)
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(.white, Color(white: 0.35))
                     }
@@ -762,7 +758,7 @@ struct MirrorBody: View {
                         .clipShape(RoundedRectangle(cornerRadius: 16 * s, style: .continuous))
                 } else {
                     Image(systemName: model.camera.isCameraOff ? "camera.slash.fill" : "person.crop.square.fill")
-                        .font(.system(size: 28 * s, weight: .medium))
+                        .notchFont(28 * s, weight: .medium)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
             }
@@ -770,7 +766,7 @@ struct MirrorBody: View {
             .aspectRatio(16 / 9, contentMode: .fit)
             VStack(alignment: .leading, spacing: 8 * s) {
                 Text(Self.message(model.camera.state, isOff: model.camera.isCameraOff))
-                    .font(.system(size: 12 * s, weight: .medium))
+                    .notchFont(12 * s, weight: .medium)
                     .foregroundStyle(NotchColor.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                 switch model.camera.state {
@@ -830,10 +826,10 @@ private struct NavChip: View {
         let named = isSelected && showsName
         HStack(spacing: 4 * s) {
             Image(systemName: symbol)
-                .font(.system(size: 11 * s, weight: .semibold))
+                .notchFont(11 * s, weight: .semibold)
             if named {
                 Text(name)
-                    .font(.system(size: 11 * s, weight: brutal ? .bold : .semibold))
+                    .notchFont(11 * s, weight: brutal ? .bold : .semibold)
                     .lineLimit(1)
                     .fixedSize()
             }

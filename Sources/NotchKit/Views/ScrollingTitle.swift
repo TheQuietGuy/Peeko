@@ -14,7 +14,7 @@ struct MediaTitle: View {
                 ScrollingTitle(title: title, isPlaying: true, fontSize: fontSize)
             } else {
                 Text(title)
-                    .font(.system(size: fontSize, weight: .semibold))
+                    .notchFont(fontSize, weight: .semibold)
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -31,11 +31,12 @@ struct ScrollingTitle: NSViewRepresentable {
     let isPlaying: Bool
     let fontSize: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.notchTheme) private var theme
 
     func makeNSView(context: Context) -> ScrollingTitleView { ScrollingTitleView() }
 
     func updateNSView(_ view: ScrollingTitleView, context: Context) {
-        view.update(title: title, isPlaying: isPlaying && !reduceMotion, fontSize: fontSize)
+        view.update(title: title, isPlaying: isPlaying && !reduceMotion, fontSize: fontSize, theme: theme)
     }
 }
 
@@ -46,6 +47,7 @@ final class ScrollingTitleView: NSView {
     private var title = ""
     private var isPlaying = false
     private var fontSize: CGFloat = 15
+    private var theme = NotchTheme.black
     private var lastSize = CGSize.zero
 
     override init(frame: NSRect) {
@@ -75,8 +77,10 @@ final class ScrollingTitleView: NSView {
         render()
     }
 
-    func update(title: String, isPlaying: Bool, fontSize: CGFloat) {
-        guard self.title != title || self.isPlaying != isPlaying || self.fontSize != fontSize else { return }
+    func update(title: String, isPlaying: Bool, fontSize: CGFloat, theme: NotchTheme = .black) {
+        guard self.title != title || self.isPlaying != isPlaying || self.fontSize != fontSize
+            || self.theme != theme else { return }
+        self.theme = theme
         self.title = title
         self.isPlaying = isPlaying
         self.fontSize = fontSize
@@ -87,7 +91,7 @@ final class ScrollingTitleView: NSView {
     private func render() {
         let size = bounds.size
         guard size.width > 0, size.height > 0 else { return }
-        let font = NSFont.systemFont(ofSize: fontSize, weight: .semibold)
+        let font = theme.nsFont(size: fontSize, weight: theme == .glyph ? .bold : .semibold)
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white]
         let attributed = NSAttributedString(string: title, attributes: attributes)
         let textWidth = ceil(attributed.size().width) + 2

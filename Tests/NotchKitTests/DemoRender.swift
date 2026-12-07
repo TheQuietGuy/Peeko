@@ -241,6 +241,9 @@ struct DemoRender {
         try await Task.sleep(for: .milliseconds(200))
         model.calendar.access = .granted
         for theme in NotchTheme.allCases { try await shot("13-theme-\(theme.rawValue)", theme: theme) }
+        // Big numbers in each theme's display style.
+        model.showTab(.weather)
+        for theme in NotchTheme.allCases { try await shot("17-numbers-\(theme.rawValue)", theme: theme) }
         model.collapse()
     }
 }

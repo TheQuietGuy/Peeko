@@ -82,17 +82,17 @@ private struct DayList: View {
         let shown = events
         VStack(alignment: .leading, spacing: 6 * s) {
             Text(day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)).uppercased())
-                .font(.system(size: 11 * s, weight: .semibold))
+                .notchFont(11 * s, weight: .semibold)
                 .kerning(0.4 * s)
                 .foregroundStyle(NotchColor.secondaryText)
             if events.isEmpty {
                 HStack(spacing: 8 * s) {
                     Image(systemName: "calendar")
-                        .font(.system(size: 16 * s))
+                        .notchFont(16 * s)
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(NotchColor.secondaryText)
                     Text("No events")
-                        .font(.system(size: 12 * s, weight: .medium))
+                        .notchFont(12 * s, weight: .medium)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
                 .padding(.top, 8 * s)
@@ -102,7 +102,7 @@ private struct DayList: View {
                 }
                 if events.count > shown.count {
                     Text("+\(events.count - shown.count) more")
-                        .font(.system(size: 10 * s, weight: .medium))
+                        .notchFont(10 * s, weight: .medium)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
             }
@@ -122,17 +122,17 @@ private struct UpNext: View {
         let upcoming = CalendarRules.upcoming(in: model.calendar.events, at: now, limit: 20)
         VStack(alignment: .leading, spacing: 6 * s) {
             Text(upcoming.first.map { CalendarRules.dayLabel(for: $0, at: now) }?.uppercased() ?? String(localized: "UP NEXT"))
-                .font(.system(size: 11 * s, weight: .semibold))
+                .notchFont(11 * s, weight: .semibold)
                 .kerning(0.4 * s)
                 .foregroundStyle(NotchColor.secondaryText)
             if upcoming.isEmpty {
                 HStack(spacing: 8 * s) {
                     Image(systemName: "calendar.badge.checkmark")
-                        .font(.system(size: 16 * s))
+                        .notchFont(16 * s)
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(NotchColor.secondaryText)
                     Text("Nothing on your calendar this week")
-                        .font(.system(size: 12 * s, weight: .medium))
+                        .notchFont(12 * s, weight: .medium)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
                 .padding(.top, 8 * s)
@@ -141,7 +141,7 @@ private struct UpNext: View {
                     // A new day starts a new little heading.
                     if index > 0, CalendarRules.dayLabel(for: event, at: now) != CalendarRules.dayLabel(for: upcoming[index - 1], at: now) {
                         Text(CalendarRules.dayLabel(for: event, at: now).uppercased())
-                            .font(.system(size: 11 * s, weight: .semibold))
+                            .notchFont(11 * s, weight: .semibold)
                             .kerning(0.4 * s)
                             .foregroundStyle(NotchColor.secondaryText)
                             .padding(.top, 1 * s)
@@ -169,12 +169,11 @@ private struct EventRow: View {
                     .frame(width: 3 * s, height: 26 * s)
                 VStack(alignment: .leading, spacing: 1 * s) {
                     Text(event.title)
-                        .font(.system(size: 12.5 * s, weight: .semibold))
+                        .notchFont(12.5 * s, weight: .semibold)
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     Text(CalendarRules.timeRange(for: event, at: now))
-                        .font(.system(size: 10.5 * s, weight: .medium))
-                        .monospacedDigit()
+                        .notchFont(10.5 * s, weight: .medium)
                         .foregroundStyle(happening ? NotchColor.accent(event.color) : NotchColor.secondaryText)
                         .lineLimit(1)
                 }
@@ -209,14 +208,14 @@ private struct MonthGrid: View {
         let columns = Array(repeating: GridItem(.fixed(28 * s), spacing: 1 * s), count: 7)
         VStack(alignment: .leading, spacing: 4 * s) {
             Text(today.formatted(.dateTime.month(.wide)).uppercased())
-                .font(.system(size: 13 * s, weight: .bold))
+                .notchFont(13 * s, weight: .bold)
                 .kerning(0.5 * s)
                 .foregroundStyle(NotchColor.red)
             LazyVGrid(columns: columns, spacing: 0) {
                 // Weekday headers and day cells need distinct ids inside one grid.
                 ForEach(Array(month.weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
                     Text(symbol)
-                        .font(.system(size: 10 * s, weight: .semibold))
+                        .notchFont(10 * s, weight: .semibold)
                         .foregroundStyle(NotchColor.secondaryText)
                         .frame(height: 18 * s)
                 }
@@ -275,8 +274,7 @@ private struct DayCell: View {
                 Circle().fill(Color.white.opacity(0.1)).frame(width: 22 * s, height: 22 * s)
             }
             Text(day.map(String.init) ?? "")
-                .font(.system(size: 12 * s, weight: isToday || isSelected ? .bold : .medium))
-                .monospacedDigit()
+                .notchFont(12 * s, weight: isToday || isSelected ? .bold : .medium)
                 .foregroundStyle(.white.opacity(isToday || isSelected ? 1 : 0.85))
             if isBusy, !isToday, !isSelected {
                 Circle()

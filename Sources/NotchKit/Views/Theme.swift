@@ -1,3 +1,5 @@
+import AppKit
+import CoreText
 import SwiftUI
 
 /// Colours from DESIGN.md. The surface is always black, so these are the dark-mode system values.
@@ -81,30 +83,66 @@ extension View {
 }
 
 extension NotchTheme {
-    /// Each theme speaks in its own voice of the system font, so it keeps SF's optical sizing and
-    /// legibility at notch sizes: Black is plain SF Pro, like the Mac itself; Glass is Rounded,
-    /// soft like frosted glass; Dot Matrix is Mono, like a terminal or an LED sign.
-    var fontDesign: Font.Design? {
+    /// Each theme's own typeface, bundled with the app (all SIL Open Font License): Bricolage
+    /// Grotesque for Black (open and plain when small, ink traps when big), Outfit for Glass, Space Grotesk for Brutal, Doto (a real dot-matrix face) for Dot
+    /// Matrix and Tilt Neon, bent like glass tube, for Neon.
+    var fontFamily: String {
         switch self {
-        case .glass: .rounded
-        case .glyph: .monospaced
-        case .black, .brutal, .neon: nil
+        case .black: "Bricolage Grotesque"
+        case .glass: "Outfit"
+        case .brutal: "Space Grotesk"
+        case .glyph: "Doto"
+        case .neon: "Tilt Neon"
         }
     }
 
-    /// Brutal is Expanded, wide like a poster headline; Neon is Condensed, tall and narrow like
-    /// lettering bent from glass tube.
-    var fontWidth: Font.Width? {
+    /// Text in this theme's typeface. Falls back to the system font if the font didn't load.
+    func font(size: CGFloat, weight: Font.Weight) -> Font {
+        guard ThemeFonts.loaded else { return .system(size: size, weight: weight) }
+        return Font(ctFont(size: size, weight: weight))
+    }
+
+    /// The same typeface for AppKit text, like the scrolling song title.
+    func nsFont(size: CGFloat, weight: Font.Weight) -> NSFont {
+        guard ThemeFonts.loaded else { return .systemFont(ofSize: size, weight: weight.ns) }
+        return ctFont(size: size, weight: weight) as NSFont
+    }
+
+    /// The bundled fonts are variable, so the weight is set on their weight axis directly; asking
+    /// for a family plus a weight trait silently falls back to the system font.
+    private func ctFont(size: CGFloat, weight: Font.Weight) -> CTFont {
+        var weight = weight
+        var size = size
         switch self {
-        case .brutal: .expanded
-        case .neon: .condensed
-        case .black, .glass, .glyph: nil
+        // Thin dots vanish at notch sizes, so Doto is never lighter than bold, and small text
+        // gets the biggest dots, like the bigger lamps on an LED sign's small lettering.
+        case .glyph: weight = size < 15 ? .black : weight.atLeastBold; size *= size < 15 ? 1.15 : 1.08
+        // Tilt Neon has one weight; it's drawn a little bigger to match the others' height.
+        case .neon: size *= 1.06
+        default: break
         }
+        var axes: [Int: CGFloat] = [0x7767_6874: weight.axisValue] // 'wght'
+        if self == .glyph { axes[0x524F_4E44] = 100 } // 'ROND': round dots, like an LED sign
+        if self == .black { axes[0x6F70_737A] = min(max(size, 12), 96) } // 'opsz' follows the size
+        let descriptor = CTFontDescriptorCreateWithAttributes([
+            kCTFontFamilyNameAttribute: fontFamily,
+            kCTFontVariationAttribute: axes,
+            // Tabular digits built in: SwiftUI's  rebuilds the font and loses
+            // the weight axis, so a semibold timer would turn thin.
+            kCTFontFeatureSettingsAttribute: [[
+                kCTFontOpenTypeFeatureTag: "tnum", kCTFontOpenTypeFeatureValue: 1,
+            ]],
+        ] as CFDictionary)
+        return CTFontCreateWithFontDescriptor(descriptor, size, nil)
     }
 }
 
 private struct NeonKey: EnvironmentKey {
     static let defaultValue: Color? = nil
+}
+
+private struct ThemeKey: EnvironmentKey {
+    static let defaultValue = NotchTheme.black
 }
 
 private struct BrutalKey: EnvironmentKey {
@@ -116,6 +154,12 @@ extension EnvironmentValues {
     var brutal: Bool {
         get { self[BrutalKey.self] }
         set { self[BrutalKey.self] = newValue }
+    }
+
+    /// The theme the notch is drawn in, for views that style themselves per theme.
+    var notchTheme: NotchTheme {
+        get { self[ThemeKey.self] }
+        set { self[ThemeKey.self] = newValue }
     }
 
     /// The neon tube's colour while the Neon theme is on, nil otherwise.
@@ -404,43 +448,73 @@ struct DotGrid: View {
 }
 
 extension View {
-    /// In Glyph, draws this out of LED dots like a dot-matrix display. For bars and big type only:
-    /// small text made of dots can't be read.
-    func glyphDots(pitch: CGFloat = 2.4) -> some View {
-        modifier(GlyphDots(pitch: pitch))
-    }
 
     /// A big number (a timer, a temperature, days left). In Glyph it turns heavy, monospaced and
     /// made of dots, because a thin line of dots disappears.
-    func numeral(size: CGFloat, weight: Font.Weight, design: Font.Design = .default) -> some View {
-        modifier(Numeral(size: size, weight: weight, design: design))
+    func numeral(size: CGFloat, weight: Font.Weight) -> some View {
+        modifier(Numeral(size: size, weight: weight))
     }
 }
 
-private struct GlyphDots: ViewModifier {
-    let pitch: CGFloat
-    @Environment(\.glyph) private var glyph
+/// Text in the theme's own display style, the way Dot Matrix lights its numbers in dots: Glass
+/// frosts toward the bottom, Brutal sits on a hard offset plate, Neon glows (in the text's own
+/// colour, or the tube's with `tubeGlow`). Black stays clean. Used by big numbers and lyrics.
+struct ThemeStyle: ViewModifier {
+    let size: CGFloat
+    var tubeGlow = false
+    /// Off for text that shouldn't draw the eye, like lyric lines not being sung.
+    var glows = true
+    @Environment(\.notchTheme) private var theme
+    @Environment(\.neon) private var neon
 
     func body(content: Content) -> some View {
-        if glyph {
-            content.mask(DotGrid(pitch: pitch, dot: pitch * 0.8))
-        } else {
+        switch theme {
+        case .glass:
+            content.mask(LinearGradient(colors: [.white, .white.opacity(0.62)], startPoint: .top, endPoint: .bottom))
+        case .brutal:
+            content.shadow(color: BrutalPalette.shadow, radius: 0, x: max(1, size * 0.05), y: max(1, size * 0.05))
+        case .neon:
+            if !glows {
+                content
+            } else if tubeGlow {
+                content.neonGlow(neon, scale: size / 40)
+            } else {
+                // Blurred copies glow in the text's own colour, so an orange timer glows orange.
+                content.background {
+                    content.blur(radius: size * 0.08)
+                    content.blur(radius: size * 0.22).opacity(0.7)
+                }
+            }
+        case .black, .glyph:
             content
         }
     }
 }
 
+extension View {
+    func themeStyled(size: CGFloat, tubeGlow: Bool = false, glows: Bool = true) -> some View {
+        modifier(ThemeStyle(size: size, tubeGlow: tubeGlow, glows: glows))
+    }
+}
+
+/// Big numbers (clocks, temperatures, stats, days left) in the theme's display face and style:
+/// heavy Mono in dots, Rounded and frosted, Expanded on a plate, Condensed and glowing. Black
+/// keeps clean SF. The colour still comes from the caller.
 private struct Numeral: ViewModifier {
     let size: CGFloat
     let weight: Font.Weight
-    let design: Font.Design
-    @Environment(\.glyph) private var glyph
+    @Environment(\.notchTheme) private var theme
 
     func body(content: Content) -> some View {
-        content
-            .monospacedDigit()
-            .font(glyph ? .system(size: size, weight: .heavy, design: .monospaced) : .system(size: size, weight: weight, design: design))
-            .glyphDots(pitch: max(2, (size / 13).rounded(.toNearestOrAwayFromZero)))
+        content.font(font).themeStyled(size: size)
+    }
+
+    private var font: Font {
+        switch theme {
+        case .glyph: theme.font(size: size, weight: .black)
+        case .brutal: theme.font(size: size, weight: .bold) // poster numbers, never thin
+        default: theme.font(size: size, weight: weight)
+        }
     }
 }
 
@@ -581,4 +655,47 @@ struct ConfettiBurst: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+}
+
+
+/// Registers the bundled theme fonts once, on first use. In the app they're in
+/// Contents/Resources/Fonts; in tests and `swift run` they're read from the source tree.
+enum ThemeFonts {
+    static let loaded: Bool = {
+        let inApp = Bundle.main.resourceURL?.appendingPathComponent("Fonts")
+        let inSource = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().appendingPathComponent("../../../Support/Fonts").standardized
+        guard let dir = [inApp, inSource].compactMap({ $0 })
+            .first(where: { FileManager.default.fileExists(atPath: $0.appendingPathComponent("Doto.ttf").path) }),
+            let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+        else { return false }
+        let fonts = files.filter { $0.pathExtension == "ttf" }
+        CTFontManagerRegisterFontURLs(fonts as CFArray, .process, true, nil)
+        return true
+    }()
+}
+
+private extension Font.Weight {
+    static let scale: [(Font.Weight, CGFloat, NSFont.Weight)] = [
+        (.ultraLight, 200, .ultraLight), (.thin, 100, .thin), (.light, 300, .light),
+        (.regular, 400, .regular), (.medium, 500, .medium), (.semibold, 600, .semibold),
+        (.bold, 700, .bold), (.heavy, 800, .heavy), (.black, 900, .black),
+    ]
+    var axisValue: CGFloat { Self.scale.first { $0.0 == self }?.1 ?? 400 }
+    var ns: NSFont.Weight { Self.scale.first { $0.0 == self }?.2 ?? .regular }
+    var atLeastBold: Font.Weight { axisValue < 700 ? .bold : self }
+}
+
+extension View {
+    /// Text in the current theme's typeface. Use this in the notch instead of `.system(size:)`.
+    func notchFont(_ size: CGFloat, weight: Font.Weight = .regular) -> some View {
+        modifier(NotchFont(size: size, weight: weight))
+    }
+}
+
+private struct NotchFont: ViewModifier {
+    let size: CGFloat
+    let weight: Font.Weight
+    @Environment(\.notchTheme) private var theme
+    func body(content: Content) -> some View { content.font(theme.font(size: size, weight: weight)) }
 }
