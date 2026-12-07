@@ -17,6 +17,8 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
     case colors
     case countdowns
     case aiUsage
+    case arcade
+    case prompter
 
     public var id: String { rawValue }
 
@@ -38,6 +40,8 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .colors: "Colour Picker"
         case .countdowns: "Countdowns"
         case .aiUsage: "AI Agent Usage"
+        case .arcade: "Neon Runner"
+        case .prompter: "Teleprompter"
         }
     }
 
@@ -51,18 +55,15 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .aiUsage: "AI"
         case .reminders: "To-dos"
         case .colors: "Colours"
+        case .arcade: "Arcade"
+        case .prompter: "Prompter"
         default: title
         }
     }
 
-    /// The name on a grid tile: the full name unless it's too long for seven across.
+    /// The name on a grid tile: the one-word name, so eight fit across.
     public var gridTitle: String {
-        switch self {
-        case .mirror: "Mirror"
-        case .aiUsage: "AI Usage"
-        case .colors: "Colours"
-        default: title
-        }
+        self == .aiUsage ? "AI Usage" : shortTitle
     }
 
     /// The feature a Home view belongs to, so the navigation bar can name where you are.
@@ -81,6 +82,8 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .colors: .colors
         case .countdowns: .countdowns
         case .aiUsage: .aiUsage
+        case .arcade: .arcade
+        case .prompter: .prompter
         }
     }
 
@@ -102,6 +105,8 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .colors: "eyedropper.halffull"
         case .countdowns: "hourglass"
         case .aiUsage: "sparkles"
+        case .arcade: "gamecontroller.fill"
+        case .prompter: "text.alignleft"
         }
     }
 
@@ -124,6 +129,8 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .colors: "X"
         case .countdowns: "Y"
         case .aiUsage: "U"
+        case .arcade: "Q"
+        case .prompter: "V"
         }
     }
 

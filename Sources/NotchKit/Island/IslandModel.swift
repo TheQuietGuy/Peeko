@@ -85,6 +85,7 @@ public final class IslandModel {
     public private(set) var isHoveringNotch = false
     /// When something good last finished, so Pip can smile once the alert has gone.
     public private(set) var pipCelebratedAt: Date?
+    @ObservationIgnored let focusSound = FocusSound()
     public private(set) var isFileDragNear = false
     public var isDropTargeted = false
     /// Which half of the drop target the files are over.
@@ -226,6 +227,7 @@ public final class IslandModel {
         observeActivities()
         observeSettings()
         observeLyrics()
+        observeFocusSound()
         // Set once, before the tap ever starts: its audio queue reads it.
         audioTap.onLevels = { [weak self] levels in
             Task { @MainActor [weak self] in
@@ -575,7 +577,7 @@ public final class IslandModel {
             case .files: settings.trayEnabled
             case .scratchpad: settings.notesEnabled
             case .mirror: settings.mirrorEnabled
-            case .keepAwake, .stats, .weather, .colors, .countdowns: true
+            case .keepAwake, .stats, .weather, .colors, .countdowns, .arcade, .prompter: true
             case .aiUsage: settings.aiUsageEnabled
             }
         }
@@ -642,6 +644,8 @@ public final class IslandModel {
             showTab(.weather)
         case .colors: showTab(.colors)
         case .countdowns: showTab(.countdowns)
+        case .arcade: showTab(.arcade)
+        case .prompter: showTab(.prompter)
         case .aiUsage:
             // A switch like Stats: the limit left beside the camera, and the checks behind it.
             settings.aiUsageInNotch.toggle()
@@ -1337,13 +1341,38 @@ public final class IslandModel {
         }
     }
 
+    /// Plays the chosen noise while a Pomodoro runs, and stops it when it pauses or ends.
+    private func observeFocusSound() {
+        var running = false
+        if let current = timer.timer, current.mode == .focus, case .running = current.phase { running = true }
+        focusSound.play(running ? settings.focusSound : .off)
+        withObservationTracking {
+            _ = timer.timer
+            _ = settings.focusSound
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.observeFocusSound() }
+        }
+    }
+
+    /// A picture of this week's focus, with the badges earned, on the clipboard: ready to post.
+    public func copyFocusCard() -> Bool {
+        let log = settings.focusLog
+        let renderer = ImageRenderer(content: FocusCard(week: log.week(ending: .now), streak: log.streak(on: .now),
+                                                        badges: FocusBadge.earned(log, on: .now)))
+        renderer.scale = 2
+        guard let image = renderer.nsImage else { return false }
+        NSPasteboard.general.clearContents()
+        return NSPasteboard.general.writeObjects([image])
+    }
+
     /// Looks up lyrics whenever the song changes (or lyrics are switched on or off).
     private func observeLyrics() {
         let info = nowPlaying.info
-        lyrics.update(for: info, enabled: settings.nowPlayingEnabled && settings.lyricsEnabled, spotify: settings.spotifyLyrics)
+        lyrics.update(for: info, enabled: settings.nowPlayingEnabled && settings.lyricsEnabled, spotify: settings.spotifyLyrics, netease: settings.neteaseLyrics)
         withObservationTracking {
             _ = nowPlaying.info?.bundleIdentifier
             _ = settings.spotifyLyrics
+            _ = settings.neteaseLyrics
             _ = nowPlaying.info?.title
             _ = nowPlaying.info?.artist
             _ = nowPlaying.info?.album

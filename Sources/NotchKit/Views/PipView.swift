@@ -10,7 +10,10 @@ struct PipLayer: View {
     /// The real notch, in window coordinates.
     let notch: CGRect
     let scale: CGFloat
-    let brutal: Bool
+    /// The eyes' colour: white, Brutal's edge, or Neon's tube.
+    let tint: Color
+    /// Neon: the eyes glow.
+    var glows = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var asleep = false
 
@@ -30,13 +33,14 @@ struct PipLayer: View {
                     .fill(.black)
                     .frame(width: width + 2 * flare, height: notch.height)
                 HStack(spacing: 0) {
-                    PipEye(mood: mood, gaze: gaze, scale: scale, tint: brutal ? BrutalPalette.edge : .white, reduceMotion: reduceMotion, paused: paused)
+                    PipEye(mood: mood, gaze: gaze, scale: scale, tint: tint, reduceMotion: reduceMotion, paused: paused)
                         .frame(width: ear)
                     Color.clear.frame(width: notch.width)
-                    PipEye(mood: mood, gaze: gaze, scale: scale, tint: brutal ? BrutalPalette.edge : .white, reduceMotion: reduceMotion, paused: paused, sleeper: true)
+                    PipEye(mood: mood, gaze: gaze, scale: scale, tint: tint, reduceMotion: reduceMotion, paused: paused, sleeper: true)
                         .frame(width: ear)
                 }
                 .frame(height: notch.height)
+                .neonGlow(glows ? tint : nil, scale: scale * 0.5)
             }
             .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.8), value: gaze)
             .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 1), value: mood)
@@ -63,7 +67,9 @@ struct PipLayer: View {
             now: now,
             hour: Calendar.current.component(.hour, from: now),
             secondsSinceInput: away,
-            keptAwake: model.keepAwake.isOn
+            keptAwake: model.keepAwake.isOn,
+            hot: ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue,
+            batteryLow: model.power.snapshot.map { $0.hasBattery && !$0.isOnAC && $0.level <= 15 } ?? false
         )
     }
 
@@ -109,6 +115,23 @@ private struct PipEye: View {
                         .foregroundStyle(tint.opacity(0.8))
                         .offset(x: 6 * scale, y: -5 * scale)
                 }
+            case .hot:
+                Capsule()
+                    .fill(tint)
+                    .frame(width: width, height: height * 0.45)
+                    .offset(y: 1.5 * scale)
+                if sleeper {
+                    // A bead of sweat.
+                    Image(systemName: "drop.fill")
+                        .font(.system(size: 5 * scale))
+                        .foregroundStyle(NeonPalette.cyan)
+                        .offset(x: 6 * scale, y: -4 * scale)
+                }
+            case .drowsy:
+                Capsule()
+                    .fill(tint.opacity(0.85))
+                    .frame(width: width, height: height * 0.3)
+                    .offset(x: gaze.dx * 1.5 * scale, y: 2.5 * scale)
             case .awake, .curious:
                 Capsule()
                     .fill(tint)

@@ -24,7 +24,7 @@ Shandilya and Pritam Biswas, and keeps everything it does. New in Peeko:
 - **Pip**, the notch companion (Settings › Appearance › Pip on the notch)
 - **Customisable Home**: pick and order its widgets
 - **Weather**, a small Weather app in the notch (⌃⌥H)
-- **Lyrics** in time with the song, under the notch (from LRCLIB, or Spotify if you sign in), and **six live music bars** that follow the real sound
+- **Lyrics** in time with the song, under the notch (from LRCLIB, your own .lrc files, or Spotify and NetEase if you turn them on), and **six live music bars** that follow the real sound
 - **A lyrics page**: several lines at once, filling in as they're sung, click a line to jump there, fix timing that runs early or late, hide wrong lyrics, romanised or translated lyrics, and lyric cards to share
 - **The song colours the notch**: a glow on Black, tinted Liquid Glass, Brutal's hard shadow
 - **Colour Picker** (⌃⌥X): pick any colour on screen, copy it as HEX, RGB, HSL or SwiftUI
@@ -33,6 +33,11 @@ Shandilya and Pritam Biswas, and keeps everything it does. New in Peeko:
 - **peeko:// links** for scripts, Shortcuts and Raycast: `open -g "peeko://timer?minutes=10"`, `peeko://focus`, `peeko://open/countdowns`, or `make && open -g "peeko://done?title=Build"`
 - **Brutal** theme: graphic, like a printed poster: a crisp white outline, a solid offset plate, keys that press down
 - **Dot Matrix** theme: an LED-display look with lit-dot music bars and big numbers, a faint dot grid and a scan-in when it opens
+- **Neon** theme: violet glass and a glowing tube whose colours turn around the edge, flickering on as the notch opens, glowing lyrics and Pip, and a colour sweep when something finishes
+- **A typeface per theme**: SF Pro, Rounded, Expanded, Mono and Condensed
+- **Neon Runner** (⌃⌥Q), a one-button game, and a **Teleprompter** (⌃⌥V) that scrolls your Notes
+- **Focus extras**: brown or pink noise, a flower that grows through each Pomodoro, a shareable weekly focus card and badges, and confetti when things finish
+- **Pip reads the room**: sweats when the Mac runs hot, sleepy on low battery
 - **Stats** as its own tab beside Home: CPU per core, GPU, memory breakdown, battery health and power, network with history, the busiest apps
 - **Clipboard** keeps 20, 50 or 100 copies
 - **Headphone battery** when AirPods connect (Settings › Activities & Alerts)
@@ -134,6 +139,7 @@ All the code is here, so anyone can check.
 |---|---|---|
 | GitHub | Only if you switch on update checks (off by default) | Nothing about you |
 | [lrclib.net](https://lrclib.net) | Lyrics, only if Lyrics is on | The song's name, artist, album and length |
+| music.163.com (NetEase) | Lyrics, only if NetEase lyrics is on and LRCLIB has none | The song's name and artist |
 | [Open-Meteo](https://open-meteo.com) | Weather, only if Weather is on (fork) | The city you typed, then its coordinates |
 
 No names, emails, files, clipboard, calendar or anything you type ever leave your Mac.

@@ -21,16 +21,19 @@ struct IslandRootView: View {
         // Glyph is monochrome: no song colour.
         let glyph = appearance.theme == .glyph
         let songColor = playing && !glyph && model.settings.songGlow ? NotchColor.accent(model.nowPlaying.accent) : nil
+        let neon = appearance.theme == .neon ? NeonPalette.tube(playing && model.settings.songGlow ? model.nowPlaying.accent : nil) : nil
 
         ZStack(alignment: .topLeading) {
             // Only the bubble splitting off (or merging back) melts; the notch itself keeps crisp
             // edges as it opens and closes.
-            if appearance.theme == .glass {
+            if appearance.theme == .glass || appearance.theme == .neon {
                 GlassSurface(
                     layout: layout,
-                    tint: appearance.glassTint,
-                    songColor: songColor,
-                    prepared: model.isHoveringPill || model.isHoveringNotch || presentation.isExpandedFamily
+                    tint: appearance.theme == .neon ? 0.6 : appearance.glassTint,
+                    // Neon's tube is its glow; a second one under the glass would muddy it.
+                    songColor: appearance.theme == .neon ? nil : songColor,
+                    prepared: model.isHoveringPill || model.isHoveringNotch || presentation.isExpandedFamily,
+                    neon: appearance.theme == .neon
                 )
                     .frame(width: layout.canvasSize.width, height: layout.canvasSize.height, alignment: .topLeading)
             } else {
@@ -46,7 +49,7 @@ struct IslandRootView: View {
             }
 
             if appearance.companion, presentation.isPipResting, display.metrics.notch != nil {
-                PipLayer(model: model, notch: model.engine(for: display.metrics).notchInWindow, scale: appearance.size.scale, brutal: brutal)
+                PipLayer(model: model, notch: model.engine(for: display.metrics).notchInWindow, scale: appearance.size.scale, tint: brutal ? BrutalPalette.edge : neon ?? .white, glows: neon != nil)
                     .transition(.opacity.animation(.easeOut(duration: 0.12)))
             }
 
@@ -60,8 +63,11 @@ struct IslandRootView: View {
         .animation(reduceMotion ? nil : Motion.resize(model.settings.motionStyle), value: model.homeContent)
         .animation(reduceMotion ? nil : Motion.hover(model.settings.motionStyle), value: model.isHoveringPill)
         .environment(\.colorScheme, .dark)
+        .fontDesign(appearance.theme.fontDesign)
+        .fontWidth(appearance.theme.fontWidth)
         .environment(\.brutal, brutal)
         .environment(\.glyph, glyph)
+        .environment(\.neon, neon)
         // No scroll bars anywhere in the notch, even when macOS shows them because a mouse is
         // connected: they'd cover content and squeeze narrow lists like the timer's wheels.
         .scrollIndicators(.never)
@@ -84,6 +90,7 @@ struct IslandContentLayer: View {
     @State private var nookWasOpen = false
     @Environment(\.brutal) private var brutal
     @Environment(\.glyph) private var glyph
+    @Environment(\.neon) private var neon
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// What an open view resizes to fit in place: lyrics arriving, a search bar, a settings change.
     /// While it does, the content keeps its size instead of growing with the shape, so it doesn't
@@ -183,12 +190,30 @@ struct IslandContentLayer: View {
                     .allowsHitTesting(false)
             }
         }
+        .overlay {
+            if let neon {
+                NeonTube(shape: pillShape, color: neon, lit: layout.brutalEdge, scale: layout.contentScale, hangs: layout.pill.minY < 1,
+                         celebrating: isCelebration)
+                    .animation(.smooth(duration: 0.6), value: neon)
+            }
+        }
+        .overlay {
+            if isCelebration, model.settings.celebrations, !reduceMotion {
+                ConfettiBurst(scale: layout.contentScale)
+            }
+        }
         .contentShape(pillShape)
         .onTapGesture { model.tapPill() }
         .contextMenu { IslandContextMenu(model: model, presentation: presentation) }
         .position(x: layout.pill.midX, y: layout.pill.midY)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Peeko"))
+    }
+
+    /// A timer, focus session, build or download just finished: Neon's tube celebrates.
+    private var isCelebration: Bool {
+        guard case .alert(let alert) = presentation else { return false }
+        return alert == .timerFinished || IslandModel.isCelebration(alert)
     }
 
     private var contentTransition: AnyTransition {
@@ -339,6 +364,8 @@ struct NotchContent: View {
                 case .colors: ColorsPanelBody(model: model)
                 case .countdowns: CountdownsPanelBody(model: model)
                 case .aiUsage: AIUsagePanelBody(model: model)
+                case .arcade: ArcadePanelBody(model: model)
+                case .prompter: PrompterPanelBody(model: model)
                 case .launcher: LauncherBody(model: model)
                 }
             }

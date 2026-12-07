@@ -142,3 +142,52 @@ public struct FocusLog: Equatable, Sendable {
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 }
+
+/// Little milestones from the focus log, earned once and kept while the log remembers them
+/// (60 days). Worked out from the log, so there's nothing extra to store.
+public enum FocusBadge: String, CaseIterable, Sendable {
+    case firstFocus, threeDays, sevenDays, twoHourDay, tenHours
+
+    public var title: String {
+        switch self {
+        case .firstFocus: "First focus"
+        case .threeDays: "3 days in a row"
+        case .sevenDays: "7 days in a row"
+        case .twoHourDay: "2 hours in a day"
+        case .tenHours: "10 hours focused"
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .firstFocus: "sparkle"
+        case .threeDays: "flame"
+        case .sevenDays: "flame.fill"
+        case .twoHourDay: "bolt.fill"
+        case .tenHours: "crown.fill"
+        }
+    }
+
+    public static func earned(_ log: FocusLog, on date: Date, calendar: Calendar = .current) -> [FocusBadge] {
+        let total = log.days.values.reduce(0, +)
+        let streak = log.streak(on: date, calendar: calendar)
+        return allCases.filter { badge in
+            switch badge {
+            case .firstFocus: total > 0
+            case .threeDays: streak >= 3
+            case .sevenDays: streak >= 7
+            case .twoHourDay: log.days.values.contains { $0 >= 120 }
+            case .tenHours: total >= 600
+            }
+        }
+    }
+}
+
+extension FocusLog {
+    /// Minutes for each of the last seven days, oldest first, ending with `date`.
+    public func week(ending date: Date, calendar: Calendar = .current) -> [Int] {
+        (0..<7).reversed().map { back in
+            minutes(on: calendar.date(byAdding: .day, value: -back, to: date) ?? date, calendar: calendar)
+        }
+    }
+}

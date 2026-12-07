@@ -135,10 +135,14 @@ extension TimerPanelMode {
 
 // MARK: Panel
 
-/// "50 min today · 3 days" under the Pomodoro length, once there's something to count.
+/// "50 min today · 3 days" under the Pomodoro length, once there's something to count, with the
+/// focus card to copy and the sound to focus to.
 private struct FocusToday: View {
-    let log: FocusLog
+    let model: IslandModel
+    @State private var copied = false
     @Environment(\.notchScale) private var s
+
+    private var log: FocusLog { model.settings.focusLog }
 
     var body: some View {
         let minutes = log.minutes(on: .now)
@@ -152,6 +156,17 @@ private struct FocusToday: View {
                 if minutes > 0 {
                     Text(streak > 1 ? "· \(minutes) min today" : "\(minutes) min today")
                 }
+                Button {
+                    if model.copyFocusCard() {
+                        copied = true
+                        Task { try? await Task.sleep(for: .seconds(1.5)); copied = false }
+                    }
+                } label: {
+                    Image(systemName: copied ? "checkmark" : "square.and.arrow.up")
+                }
+                .buttonStyle(PressableButtonStyle())
+                .help("Copy a card of this week's focus, with your badges")
+                .accessibilityLabel(Text("Copy focus card"))
             }
             .font(.system(size: 10 * s, weight: .semibold))
             .foregroundStyle(NotchColor.secondaryText)
@@ -208,7 +223,22 @@ struct TimerPanelBody: View {
                             .font(.system(size: 10 * s, weight: .medium))
                             .foregroundStyle(NotchColor.secondaryText)
                             .fixedSize()
-                        FocusToday(log: model.settings.focusLog)
+                        FocusToday(model: model)
+                        Menu {
+                            Picker("Focus Sound", selection: Binding(get: { model.settings.focusSound }, set: { model.settings.focusSound = $0 })) {
+                                ForEach(FocusSoundKind.allCases, id: \.self) { Text($0.title).tag($0) }
+                            }
+                            .pickerStyle(.inline)
+                        } label: {
+                            Label(model.settings.focusSound == .off ? "No sound" : model.settings.focusSound.title,
+                                  systemImage: model.settings.focusSound == .off ? "speaker.slash" : "waveform")
+                                .font(.system(size: 10 * s, weight: .semibold))
+                                .foregroundStyle(NotchColor.secondaryText)
+                        }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .help("Noise to focus to while a Pomodoro runs")
                     }
                 }
                 .frame(minWidth: 116 * s, alignment: .trailing)
@@ -328,8 +358,35 @@ struct TimerExpandedView: View {
             cancel: { model.cancelTimer() }
         ) {
             if let timer {
-                CountdownText(timer: timer)
+                HStack(spacing: 8) {
+                    if timer.mode == .focus { FocusBloom(timer: timer) }
+                    CountdownText(timer: timer)
+                }
             }
+        }
+    }
+}
+
+/// A neon flower that grows through a Pomodoro: a seed, a sprout, a bud, then in bloom for the
+/// last stretch. It never wilts, whatever happens to the session. Updates every 20 seconds.
+struct FocusBloom: View {
+    let timer: CountdownTimer
+    @Environment(\.notchScale) private var s
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func stage(_ progress: Double) -> Int { min(3, Int(progress * 4)) }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 20)) { context in
+            let stage = Self.stage(timer.progress(at: context.date))
+            Image(systemName: ["circle.fill", "leaf", "leaf.fill", "camera.macro"][stage])
+                .font(.system(size: [5, 12, 14, 17][stage] * s, weight: .semibold))
+                .foregroundStyle(stage == 3 ? NeonPalette.pink : NotchColor.green)
+                .neonGlow(stage == 3 ? NeonPalette.pink : nil, scale: 0.4 * s)
+                .frame(width: 20 * s)
+                .contentTransition(.symbolEffect(.replace))
+                .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.7), value: stage)
+                .accessibilityLabel(Text(["Seed", "Sprout", "Bud", "In bloom"][stage]))
         }
     }
 }
@@ -361,5 +418,55 @@ enum StopwatchFormat {
         if value >= 3600 { return TimeFormatting.clock(value) }
         let tenths = Int((value * 10).rounded(.down)) % 10
         return TimeFormatting.clock(value) + ".\(tenths)"
+    }
+}
+
+/// The week's focus as a card to share: seven neon bars, the total, the streak and the badges.
+struct FocusCard: View {
+    let week: [Int]
+    let streak: Int
+    let badges: [FocusBadge]
+
+    var body: some View {
+        let top = max(week.max() ?? 0, 1)
+        let total = week.reduce(0, +)
+        VStack(alignment: .leading, spacing: 18) {
+            Text("This week in focus").font(.system(size: 18, weight: .semibold)).opacity(0.7)
+            Text(total >= 60 ? "\(total / 60) h \(total % 60) min" : "\(total) min")
+                .font(.system(size: 44, weight: .bold).width(.condensed))
+                .foregroundStyle(NeonPalette.cyan)
+                .neonGlow(NeonPalette.cyan, scale: 0.8)
+            HStack(alignment: .bottom, spacing: 10) {
+                ForEach(Array(week.enumerated()), id: \.offset) { index, minutes in
+                    VStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(LinearGradient(colors: [NeonPalette.pink, NeonPalette.violet], startPoint: .top, endPoint: .bottom))
+                            .frame(width: 30, height: max(4, 110 * CGFloat(minutes) / CGFloat(top)))
+                            .neonGlow(minutes > 0 ? NeonPalette.pink : nil, scale: 0.5)
+                        Text(Calendar.current.date(byAdding: .day, value: index - 6, to: .now)?.formatted(.dateTime.weekday(.narrow)) ?? "")
+                            .font(.system(size: 13, weight: .semibold)).opacity(0.6)
+                    }
+                }
+            }
+            .frame(height: 140, alignment: .bottom)
+            if streak > 1 {
+                Label("\(streak) days in a row", systemImage: "flame.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(NotchColor.orange)
+            }
+            if !badges.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(badges, id: \.self) { badge in
+                        Label(badge.title, systemImage: badge.symbol)
+                            .font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, 9).padding(.vertical, 5)
+                            .background(Capsule().strokeBorder(NeonPalette.violet, lineWidth: 1))
+                    }
+                }
+            }
+            Text("Peeko").font(.system(size: 14, weight: .semibold)).opacity(0.5)
+        }
+        .foregroundStyle(.white)
+        .padding(32)
+        .frame(width: 520, alignment: .leading)
+        .background(Color(red: 0.04, green: 0.02, blue: 0.1))
     }
 }

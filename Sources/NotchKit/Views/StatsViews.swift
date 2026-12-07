@@ -60,7 +60,7 @@ struct StatsPanelBody: View {
                 NetworkCard(snapshot: snapshot, details: details, down: stats.networkInHistory, up: stats.networkOutHistory, ready: ready)
             }
             HStack(spacing: 8 * s) {
-                BatteryCard(battery: details.battery)
+                BatteryCard(battery: details.battery, accessories: details.accessories)
                 DiskCard(snapshot: snapshot)
                 SystemCard(details: details)
                 TopAppsCard(processes: details.topProcesses)
@@ -206,6 +206,7 @@ private struct NetworkCard: View {
 
 private struct BatteryCard: View {
     let battery: BatteryInfo?
+    var accessories: [AccessoryBattery] = []
     @Environment(\.notchScale) private var s
 
     var body: some View {
@@ -218,6 +219,12 @@ private struct BatteryCard: View {
             } else {
                 BigValue(text: "–", tint: .white)
                 Text("No battery on this Mac").detailStyle(s)
+            }
+            // Magic Keyboard, Mouse and Trackpad, short names so they fit the card.
+            ForEach(accessories, id: \.name) { item in
+                Text("\(item.name.replacingOccurrences(of: "Magic ", with: "")) \(item.percent)%")
+                    .detailStyle(s)
+                    .foregroundStyle(item.percent <= 15 ? NotchColor.red : NotchColor.secondaryText)
             }
         }
     }

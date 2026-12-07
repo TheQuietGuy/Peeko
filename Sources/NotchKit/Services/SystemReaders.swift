@@ -83,6 +83,22 @@ enum SystemReaders {
         return BatteryInfo.parse(dictionary)
     }
 
+    /// Battery levels of Apple's wireless keyboards, mice and trackpads, from the I/O Registry.
+    static func accessories() -> [AccessoryBattery] {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("AppleDeviceManagementHIDEventService"), &iterator) == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(iterator) }
+        var found: [AccessoryBattery] = []
+        var service = IOIteratorNext(iterator)
+        while service != 0 {
+            func value(_ key: String) -> Any? { IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() }
+            if let item = AccessoryBattery(product: value("Product") as? String, percent: value("BatteryPercent") as? Int) { found.append(item) }
+            IOObjectRelease(service)
+            service = IOIteratorNext(iterator)
+        }
+        return found
+    }
+
     /// The Mac's address on the local network (Wi-Fi or Ethernet), for sharing or debugging.
     static func localAddress() -> String? {
         var list: UnsafeMutablePointer<ifaddrs>?

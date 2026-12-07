@@ -563,8 +563,8 @@ struct GridPageTests {
         // AI Agent Usage is hidden until it's turned on; everything else fills two rows exactly.
         let standard = LauncherItem.allCases.filter { $0 != .aiUsage }
         let pages = LauncherBody.pages(standard)
-        #expect(LauncherBody.columns == 7)
-        #expect(standard.count == 14, "two full rows, no empty spots")
+        #expect(LauncherBody.columns == 8)
+        #expect(standard.count == 16, "two full rows, no empty spots")
         #expect(pages.count == 1, "no feature hides on a second page")
         #expect(pages[0].count == standard.count)
         #expect(LauncherBody.pages(standard + standard).count == 2)

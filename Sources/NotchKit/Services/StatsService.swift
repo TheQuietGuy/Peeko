@@ -168,6 +168,7 @@ public final class StatsService {
         // The battery's whole registry entry is large and changes slowly: every 20 s is plenty.
         if now.timeIntervalSince(lastBatteryCheck) > 20 {
             next.battery = SystemReaders.battery()
+            next.accessories = SystemReaders.accessories()
             lastBatteryCheck = now
         }
         next.thermal = ProcessInfo.processInfo.thermalState.rawValue

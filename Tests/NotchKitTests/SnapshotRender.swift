@@ -51,7 +51,7 @@ struct SnapshotRender {
         let notch = CGRect(x: 130, y: 0, width: 180, height: 32)
         let view = ZStack(alignment: .topLeading) {
             Color(red: 0.25, green: 0.35, blue: 0.55)
-            PipLayer(model: model, notch: notch, scale: 1, brutal: true)
+            PipLayer(model: model, notch: notch, scale: 1, tint: BrutalPalette.edge)
         }
         try save(view, size: CGSize(width: 440, height: 60), as: "pip")
     }

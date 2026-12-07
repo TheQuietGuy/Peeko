@@ -13,6 +13,10 @@ public enum Pip {
         case happy
         /// Late at night, or you've been away: eyes closed, a small "z".
         case asleep
+        /// The Mac is running hot (heavy work): narrowed eyes and a bead of sweat.
+        case hot
+        /// The battery is nearly empty and not charging: heavy, half-closed eyes.
+        case drowsy
     }
 
     /// How long the happy face stays after something finishes.
@@ -22,10 +26,15 @@ public enum Pip {
 
     /// Hover wins (you're right there), then a fresh celebration, then sleep, then awake.
     /// `keptAwake`: Keep Awake is on, so Pip stays up with the Mac.
-    public static func mood(hovering: Bool, celebratedAt: Date?, now: Date, hour: Int, secondsSinceInput: TimeInterval, keptAwake: Bool = false) -> Mood {
+    /// Awake, Pip shows how the Mac is doing: hot when macOS says it's under thermal pressure,
+    /// drowsy at 15 % battery or less when not charging.
+    public static func mood(hovering: Bool, celebratedAt: Date?, now: Date, hour: Int, secondsSinceInput: TimeInterval, keptAwake: Bool = false,
+                            hot: Bool = false, batteryLow: Bool = false) -> Mood {
         if hovering { return .curious }
         if let celebratedAt, now.timeIntervalSince(celebratedAt) < happyDuration, now >= celebratedAt { return .happy }
         if !keptAwake, (1..<6).contains(hour) || secondsSinceInput >= awayBeforeSleep { return .asleep }
+        if hot { return .hot }
+        if batteryLow { return .drowsy }
         return .awake
     }
 

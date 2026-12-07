@@ -178,6 +178,30 @@ struct LyricsTests {
         #expect(Romanization.lines(["我爱你"]) == ["wo ai ni"])
     }
 
+    @Test func arabicComesOutSingable() {
+        // The system transform gives "hbyby ya nwr alʿyn"; vowels are guessed where a word needs one.
+        #expect(Romanization.latin("حبيبي يا نور العين") == "habibi ya nour al-'in")
+        #expect(Romanization.latin("أنا قلبي") == "ana qalbi")
+        // Vowel marks, when a line has them, are read instead of guessed.
+        #expect(Romanization.latin("حَبِيبِي") == "habiibii")
+        #expect(Romanization.latin("وَطَن، يا") == "watan, ya")
+    }
+
+    @Test func spanishFrenchItalianAndArabicAreOfferedForTranslation() throws {
+        let songs = [
+            "es": "Despacito, quiero respirar tu cuello despacito\nDeja que te diga cosas al oído",
+            "fr": "Non, je ne regrette rien\nNi le bien qu'on m'a fait, ni le mal",
+            "it": "Nel blu dipinto di blu\nFelice di stare lassù",
+            "ar": "حبيبي يا نور العين\nيا ساكن خيالي",
+        ]
+        for (code, text) in songs {
+            let lrc = text.split(separator: "\n").enumerated().map { "[00:\(10 + $0.offset * 4).00]\($0.element)" }.joined(separator: "\n")
+            let lyrics = try #require(SyncedLyrics(lrc: lrc))
+            #expect(LyricsLanguage.detect(lyrics) == code)
+            #expect(LyricsLanguage.needsTranslation(code, for: "en-GB"))
+        }
+    }
+
     @Test func plainLyricsArentTimed() {
         #expect(SyncedLyrics(lrc: "Just words\nwith no times") == nil)
         #expect(SyncedLyrics(lrc: "[ar:Someone]\n[00:01.00]") == nil)

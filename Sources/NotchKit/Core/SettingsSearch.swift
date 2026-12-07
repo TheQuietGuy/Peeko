@@ -15,11 +15,11 @@ struct SettingsSearchResult: Identifiable, Sendable {
 
 enum SettingsSearch {
     static let entries: [SettingsSearchResult] = [
-        .init(title: "General", path: "General", page: .general, keywords: "settings notch behavior"),
+        .init(title: "General", path: "General", page: .general, keywords: "settings notch behavior haptics confetti celebrate party"),
         .init(title: "About", path: "General", page: .about, keywords: "version build license talvioh"),
         .init(title: "Software Update", path: "General", page: .update, keywords: "version update install automatically github"),
         .init(title: "Now Playing", path: "General", page: .media, keywords: "music podcasts video audio playback player"),
-        .init(title: "Lyrics", path: "General › Now Playing", page: .media, keywords: "songs music subtitles spotify musixmatch sign in romanised romaji pinyin korean japanese chinese offset timing hidden wrong"),
+        .init(title: "Lyrics", path: "General › Now Playing", page: .media, keywords: "songs music subtitles spotify musixmatch sign in romanised romaji pinyin arabic arabizi translate spanish french italian korean japanese chinese offset timing hidden wrong netease karaoke big line lrc"),
         .init(title: "Song colour glow", path: "General › Now Playing", page: .media, keywords: "color glow album art accent tint"),
         .init(title: "Live music bars", path: "General › Now Playing", page: .media, keywords: "spectrum equalizer visualizer waveform audio levels"),
         .init(title: "Music apps", path: "General › Now Playing", page: .media, keywords: "media browser spotify youtube filter"),
@@ -30,7 +30,7 @@ enum SettingsSearch {
         .init(title: "Lock Screen", path: "General", page: .general, keywords: "locked screen"),
         .init(title: "Keyboard shortcuts", path: "General", page: .general, keywords: "hotkeys keyboard"),
         .init(title: "Privacy & Focus", path: "General", page: .general, keywords: "full screen fullscreen video game hide screenshot recording screen sharing zoom privacy"),
-        .init(title: "Appearance", path: "Appearance", page: .appearance, keywords: "theme look black glass brutal neo brutalism pip eyes face companion mascot"),
+        .init(title: "Appearance", path: "Appearance", page: .appearance, keywords: "theme look black glass brutal neo brutalism neon cyberpunk glow dot matrix pip eyes face companion mascot"),
         .init(title: "Motion", path: "Appearance", page: .appearance, keywords: "animation springy calm bounce speed liquid"),
         .init(title: "Home layout", path: "Appearance", page: .appearance, keywords: "standard elongated wide size"),
         .init(title: "Displays Without a Notch", path: "Appearance", page: .appearance, keywords: "pill island dynamic external monitor notch"),

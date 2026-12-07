@@ -12,7 +12,7 @@ struct LauncherBody: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Seven across, so every feature fits on one page and nothing hides on a second.
-    nonisolated static let columns = 7
+    nonisolated static let columns = 8
     nonisolated static let rowsPerPage = 2
 
     private var selected: [LauncherItem] { model.featureShortcuts }
@@ -210,6 +210,8 @@ private struct LauncherTile: View {
         case .colors: Color(red: 0.75, green: 0.45, blue: 1)
         case .countdowns: NotchColor.yellow
         case .aiUsage: NotchColor.orange
+        case .arcade: NeonPalette.pink
+        case .prompter: NeonPalette.cyan
         default: .white
         }
     }

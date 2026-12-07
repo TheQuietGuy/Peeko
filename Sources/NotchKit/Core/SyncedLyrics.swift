@@ -19,6 +19,8 @@ public struct SyncedLyrics: Equatable, Sendable {
     }
 
     public let lines: [Line]
+    /// The times are guessed from plain lyrics, spread over the song, not sung-along timing.
+    public var estimated = false
 
     /// Nil when there's nothing timed in it (plain lyrics, or only tags like [ar:Artist]).
     public init?(lrc: String) {
@@ -145,6 +147,8 @@ public enum LyricsLookup {
         public var duration: Int?
         /// Spotify's own lyrics may be tried when LRCLIB has none.
         public var spotify = false
+        /// NetEase Cloud Music may be tried when LRCLIB and Spotify have none.
+        public var netease = false
 
         public init(title: String, artist: String, album: String = "", duration: Int? = nil) {
             self.title = title
@@ -210,6 +214,7 @@ public enum LyricsLookup {
         }
         var clean = Key(title: title, artist: artist.trimmingCharacters(in: .whitespaces), album: key.album, duration: key.duration)
         clean.spotify = key.spotify
+        clean.netease = key.netease
         return clean
     }
 
@@ -256,6 +261,7 @@ public enum LyricsLookup {
         public var duration: Double?
         public var instrumental: Bool?
         public var syncedLyrics: String?
+        public var plainLyrics: String?
         public var trackName: String?
         public var artistName: String?
     }
@@ -263,14 +269,17 @@ public enum LyricsLookup {
     /// Timed lyrics from a record, if it has them and its length is close to the track's
     /// (a live or extended version would be out of step).
     public static func lyrics(from record: Record, for key: Key) -> SyncedLyrics? {
-        guard record.instrumental != true, let lrc = record.syncedLyrics else { return nil }
-        // Loose searches return other songs too: the names must overlap.
-        if let name = record.trackName, !sameSong(name, cleaned(key).title) { return nil }
-        if let artist = record.artistName, !sameTitle(artist, cleaned(key).artist) { return nil }
-        if let wanted = key.duration, let duration = record.duration, abs(duration - Double(wanted)) > 3 {
-            return nil
-        }
+        guard record.instrumental != true, let lrc = record.syncedLyrics, matches(record, key) else { return nil }
         return SyncedLyrics(lrc: lrc)
+    }
+
+    /// Loose searches return other songs too: the names must overlap, and the length be close
+    /// (a live or extended version would be out of step).
+    static func matches(_ record: Record, _ key: Key) -> Bool {
+        if let name = record.trackName, !sameSong(name, cleaned(key).title) { return false }
+        if let artist = record.artistName, !sameTitle(artist, cleaned(key).artist) { return false }
+        if let wanted = key.duration, let duration = record.duration, abs(duration - Double(wanted)) > 3 { return false }
+        return true
     }
 }
 

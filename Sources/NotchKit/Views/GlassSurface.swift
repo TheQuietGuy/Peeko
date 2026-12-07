@@ -15,6 +15,9 @@ struct GlassSurface: View, Animatable {
     /// moment the notch starts to open costs a few frames, so the opening would start with a
     /// jump; keeping it all the time would cost graphics work while music plays for hours.
     var prepared: Bool = false
+    /// Neon's glass: violet smoke instead of black, and nothing held back over the camera. The
+    /// hardware notch shows through as what it is.
+    var neon = false
 
     nonisolated var animatableData: AnimatableVector {
         get { layout.animatableData }
@@ -101,20 +104,22 @@ struct GlassSurface: View, Animatable {
     /// a faint light lip at the very bottom. No visible edges anywhere.
     private var smoke: some View {
         let height = max(layout.pill.height, 1)
-        let band = min(1, layout.notchBand / height)
+        let band = neon ? 0 : min(1, layout.notchBand / height)
         let start = max(band, Self.fadeStart)
         let bottom = bottomShade
+        let body = neon ? 0.82 : Self.bodyShade
+        let smoke = neon ? Color(red: 0.05, green: 0.02, blue: 0.13) : .black
         var stops: [Gradient.Stop] = [
-            .init(color: .black, location: 0),
-            .init(color: .black, location: band),
-            .init(color: .black.opacity(Self.bodyShade), location: min(1, band + 0.08)),
-            .init(color: .black.opacity(Self.bodyShade), location: start),
+            .init(color: smoke, location: 0),
+            .init(color: smoke, location: band),
+            .init(color: smoke.opacity(body), location: min(1, band + 0.08)),
+            .init(color: smoke.opacity(body), location: start),
         ]
         for step in 1...6 {
             let t = Double(step) / 6
             // Smoothstep, so the fade has no corner where it starts or ends.
             let eased = t * t * (3 - 2 * t)
-            stops.append(.init(color: .black.opacity(Self.bodyShade - (Self.bodyShade - bottom) * eased), location: start + (1 - start) * t))
+            stops.append(.init(color: smoke.opacity(body - (body - bottom) * eased), location: start + (1 - start) * t))
         }
         // Gradient views clipped by the shape, rather than a shape filled with a gradient: the
         // graphics card draws these as the shape changes every frame, instead of the CPU.

@@ -3,8 +3,8 @@ import SwiftUI
 // Translation exists from macOS 15; weakly linked so Peeko still opens on macOS 14.
 @_weakLinked import Translation
 
-/// Lyrics are set in the system font (SF Pro) in every theme, as Apple's own lyrics are: it's
-/// tuned for reading at small sizes. Themes differ in how the sung line is marked, not the face.
+/// Lyrics are set in the system font, in the theme's voice of it (Rounded on Glass, Mono on Dot
+/// Matrix, Expanded on Brutal, Condensed on Neon): still SF, tuned for reading at small sizes.
 /// Brutal leans a little bolder.
 private func lyricFont(_ size: CGFloat, brutal: Bool) -> Font {
     .system(size: size, weight: brutal ? .bold : .semibold)
@@ -78,12 +78,14 @@ private struct LyricText: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.brutal) private var brutal
     @Environment(\.glyph) private var glyph
+    @Environment(\.neon) private var neon
 
     var body: some View {
         GeometryReader { box in
             Text(text)
                 .font(lyricFont(size, brutal: brutal))
                 .foregroundStyle(color)
+                .neonGlow(color == .white ? neon : nil, scale: 0.35)
                 .lineLimit(1)
                 .fixedSize()
                 .background(GeometryReader { line in
@@ -125,11 +127,18 @@ struct LyricsPage: View {
     let lyrics: SyncedLyrics
     @Environment(\.notchScale) private var s
     @Environment(\.glyph) private var glyph
+    @Environment(\.neon) private var neon
     @Environment(\.brutal) private var brutal
+    /// Karaoke: just the line being sung, as big as it fits.
+    @AppStorage("lyrics.bigLine") private var bigLine = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 6 * s) {
-            if #available(macOS 15.0, *) {
+            if bigLine {
+                LyricsLine(lyrics: lyrics, service: model.nowPlaying, size: 30 * s, alignment: .leading,
+                           offset: model.lyricsOffset, romanized: model.romanizedLines)
+                    .frame(maxHeight: .infinity)
+            } else if #available(macOS 15.0, *) {
                 lines.modifier(TranslateLyrics(model: model, lyrics: lyrics))
             } else {
                 lines
@@ -207,6 +216,8 @@ struct LyricsPage: View {
                           isPlaying: info?.isPlaying == true)
                     // Rebuilt when the song pauses, resumes or jumps (a seek sets a new sample time).
                     .id("\(index)-\(info?.isPlaying == true)-\(info?.sampledAt?.timeIntervalSinceReferenceDate ?? 0)")
+                    // Neon: the line being sung glows in the tube's colour.
+                    .neonGlow(neon, scale: 0.4 * s)
                 if let translated = model.translatedLine(index) {
                     Text(translated)
                         .font(.system(size: size * 0.78, weight: .medium))
@@ -321,6 +332,7 @@ private struct LyricsTools: View {
     let model: IslandModel
     let lyrics: SyncedLyrics
     @State private var copied = false
+    @AppStorage("lyrics.bigLine") private var bigLine = false
     @Environment(\.notchScale) private var s
 
     var body: some View {
@@ -329,10 +341,11 @@ private struct LyricsTools: View {
         VStack(spacing: 2 * s) {
             tool("playpause.fill", "Back to the controls") { model.showsLyricsPage = false }
             tool("minus", "Lyrics are early: show them later") { model.nudgeLyrics(by: -0.25) }
-            Text(offset == 0 ? "0s" : String(format: "%+.2fs", offset))
+            // "≈": the timing is guessed from plain lyrics, so the buttons around it matter more.
+            Text((lyrics.estimated ? "≈" : "") + (offset == 0 ? "0s" : String(format: "%+.2fs", offset)))
                 .font(.system(size: 9 * s, weight: .semibold).monospacedDigit())
                 .foregroundStyle(offset == 0 ? NotchColor.secondaryText : .white)
-                .help("How far this song's lyrics are moved")
+                .help(lyrics.estimated ? "Approximate timing, guessed from plain lyrics. Nudge with − and +" : "How far this song's lyrics are moved")
             tool("plus", "Lyrics are late: show them sooner") { model.nudgeLyrics(by: 0.25) }
             // The rest in one menu, so the column fits beside the lines whatever the song.
             Menu {
@@ -344,6 +357,7 @@ private struct LyricsTools: View {
                     Toggle("Latin Letters", isOn: Binding(get: { model.settings.romanizeLyrics },
                                                          set: { model.settings.romanizeLyrics = $0 }))
                 }
+                Toggle("Big Line (Karaoke)", isOn: $bigLine)
                 Button("Copy Lyric Card") {
                     if model.copyLyricCard() {
                         copied = true

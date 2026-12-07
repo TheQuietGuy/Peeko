@@ -81,6 +81,8 @@ public final class SettingsStore {
     }
     public var collapseOnPointerExit: Bool { didSet { defaults.set(collapseOnPointerExit, forKey: Key.collapseOnPointerExit) } }
     public var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Key.haptics) } }
+    /// A burst of neon confetti when a timer, focus session, build or download finishes.
+    public var celebrations: Bool { didSet { defaults.set(celebrations, forKey: Key.celebrations) } }
     public var liquidAnimations: Bool { didSet { defaults.set(liquidAnimations, forKey: Key.liquid) } }
     public var motionStyle: MotionStyle { didSet { defaults.set(motionStyle.rawValue, forKey: Key.motionStyle) } }
     public var showMenuBarIcon: Bool { didSet { defaults.set(showMenuBarIcon, forKey: Key.menuBarIcon) } }
@@ -119,7 +121,9 @@ public final class SettingsStore {
     public var lyricsEnabled: Bool { didSet { defaults.set(lyricsEnabled, forKey: Key.lyrics) } }
     /// Spotify's own lyrics when LRCLIB has none, through a Spotify sign-in (opt-in).
     public var spotifyLyrics: Bool { didSet { defaults.set(spotifyLyrics, forKey: Key.spotifyLyrics) } }
-    /// Korean, Chinese and Japanese kana lyrics spelled in Latin letters.
+    /// Off by default: NetEase's lyrics come through endpoints it doesn't offer publicly.
+    public var neteaseLyrics: Bool { didSet { defaults.set(neteaseLyrics, forKey: Key.neteaseLyrics) } }
+    /// Korean, Chinese, Japanese kana and Arabic lyrics spelled in Latin letters.
     public var romanizeLyrics: Bool { didSet { defaults.set(romanizeLyrics, forKey: Key.romanizeLyrics) } }
     /// Lyrics in another language get a translation under the sung line (macOS 15, on this Mac).
     public var translateLyrics: Bool { didSet { defaults.set(translateLyrics, forKey: Key.translateLyrics) } }
@@ -207,6 +211,8 @@ public final class SettingsStore {
     /// Finished focus minutes per day, for today's total and the streak.
     public var focusLog: FocusLog { didSet { defaults.set(focusLog.days, forKey: Key.focusLog) } }
     public var breakMinutes: Int { didSet { defaults.set(breakMinutes, forKey: Key.breakMinutes) } }
+    /// Noise that plays while a Pomodoro runs.
+    public var focusSound: FocusSoundKind { didSet { defaults.set(focusSound.rawValue, forKey: Key.focusSound) } }
     public var calendarEnabled: Bool { didSet { defaults.set(calendarEnabled, forKey: Key.calendar) } }
     public var shortcutsEnabled: Bool { didSet { defaults.set(shortcutsEnabled, forKey: Key.shortcuts) } }
     /// Shortcut names pinned to the Home tab, in order.
@@ -280,6 +286,7 @@ public final class SettingsStore {
         hoverDelay = max(0.1, min(0.5, (delay * 100).rounded() / 100))
         collapseOnPointerExit = defaults.object(forKey: Key.collapseOnPointerExit) as? Bool ?? true
         hapticsEnabled = defaults.object(forKey: Key.haptics) as? Bool ?? true
+        celebrations = defaults.object(forKey: Key.celebrations) as? Bool ?? true
         liquidAnimations = defaults.object(forKey: Key.liquid) as? Bool ?? true
         motionStyle = defaults.string(forKey: Key.motionStyle).flatMap(MotionStyle.init(rawValue:)) ?? .standard
         showMenuBarIcon = defaults.object(forKey: Key.menuBarIcon) as? Bool ?? true
@@ -295,6 +302,7 @@ public final class SettingsStore {
         recentMediaApps = RecentMediaApps(defaults.stringArray(forKey: Key.recentMediaApps) ?? [])
         lyricsEnabled = defaults.object(forKey: Key.lyrics) as? Bool ?? true
         spotifyLyrics = defaults.bool(forKey: Key.spotifyLyrics)
+        neteaseLyrics = defaults.bool(forKey: Key.neteaseLyrics)
         romanizeLyrics = defaults.bool(forKey: Key.romanizeLyrics)
         translateLyrics = defaults.bool(forKey: Key.translateLyrics)
         lyricsOffsets = defaults.dictionary(forKey: Key.lyricsOffsets) as? [String: Double] ?? [:]
@@ -349,6 +357,7 @@ public final class SettingsStore {
         focusLog = FocusLog(days: defaults.dictionary(forKey: Key.focusLog) as? [String: Int] ?? [:])
         let rest = defaults.object(forKey: Key.breakMinutes) as? Int ?? 5
         breakMinutes = Self.breakChoices.contains(rest) ? rest : 5
+        focusSound = defaults.string(forKey: Key.focusSound).flatMap(FocusSoundKind.init(rawValue:)) ?? .off
         calendarEnabled = defaults.object(forKey: Key.calendar) as? Bool ?? true
         shortcutsEnabled = defaults.object(forKey: Key.shortcuts) as? Bool ?? true
         favoriteShortcuts = Array((defaults.stringArray(forKey: Key.favoriteShortcuts) ?? []).prefix(Self.maximumFavoriteShortcuts))
@@ -459,6 +468,7 @@ public final class SettingsStore {
         static let nowPlaying = "activity.nowPlaying"
         static let lyrics = "activity.lyrics"
         static let spotifyLyrics = "activity.lyrics.spotify"
+        static let neteaseLyrics = "activity.lyrics.netease"
         static let romanizeLyrics = "activity.lyrics.romanize"
         static let translateLyrics = "activity.lyrics.translate"
         static let lyricsOffsets = "activity.lyrics.offsets"
@@ -506,6 +516,8 @@ public final class SettingsStore {
         static let focusMinutes = "timer.focusMinutes"
         static let focusLog = "timer.focusLog"
         static let breakMinutes = "timer.breakMinutes"
+        static let focusSound = "timer.focusSound"
+        static let celebrations = "behavior.celebrations"
         static let calendar = "home.calendar"
         static let shortcuts = "home.shortcuts"
         static let favoriteShortcuts = "home.favoriteShortcuts"

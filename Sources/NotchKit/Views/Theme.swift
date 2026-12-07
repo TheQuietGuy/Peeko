@@ -42,6 +42,71 @@ extension View {
     }
 }
 
+/// Neon: at most two accents on pure black. The tube takes the song's colour, pushed vivid so it
+/// reads as light; cyan when nothing's playing or the artwork has no colour to give.
+enum NeonPalette {
+    static let cyan = Color(red: 0, green: 240 / 255, blue: 1)
+    static let pink = Color(red: 1, green: 42 / 255, blue: 157 / 255)
+    static let violet = Color(red: 157 / 255, green: 77 / 255, blue: 1)
+
+    /// The tube's colours, turning slowly around it: the song's (or cyan) leads, then pink,
+    /// violet and cyan, back round to the lead so the gradient has no seam.
+    static func tubeColors(_ lead: Color) -> [Color] {
+        [lead, pink, violet, cyan, lead]
+    }
+
+    /// The song's colour as a tube: full brightness and at least 0.75 saturation. Greys and
+    /// near-whites (saturation under 0.2) have no hue worth keeping, so they fall back to cyan.
+    static func tube(_ rgb: ColorMath.RGB?) -> Color {
+        guard let rgb else { return cyan }
+        let hsb = ColorMath.hsb(rgb)
+        guard hsb.saturation >= 0.2 else { return cyan }
+        return NotchColor.accent(ColorMath.rgb(hue: hsb.hue, saturation: max(hsb.saturation, 0.75), brightness: 1))
+    }
+}
+
+extension View {
+    /// Neon's glow: three soft copies of the view in its own colour, tight to wide. Three reads as
+    /// neon; more starts to look like Las Vegas. Nil draws nothing extra.
+    @ViewBuilder
+    func neonGlow(_ color: Color?, scale s: CGFloat = 1) -> some View {
+        if let color {
+            shadow(color: color, radius: 2 * s)
+                .shadow(color: color.opacity(0.7), radius: 6 * s)
+                .shadow(color: color.opacity(0.35), radius: 14 * s)
+        } else {
+            self
+        }
+    }
+}
+
+extension NotchTheme {
+    /// Each theme speaks in its own voice of the system font, so it keeps SF's optical sizing and
+    /// legibility at notch sizes: Black is plain SF Pro, like the Mac itself; Glass is Rounded,
+    /// soft like frosted glass; Dot Matrix is Mono, like a terminal or an LED sign.
+    var fontDesign: Font.Design? {
+        switch self {
+        case .glass: .rounded
+        case .glyph: .monospaced
+        case .black, .brutal, .neon: nil
+        }
+    }
+
+    /// Brutal is Expanded, wide like a poster headline; Neon is Condensed, tall and narrow like
+    /// lettering bent from glass tube.
+    var fontWidth: Font.Width? {
+        switch self {
+        case .brutal: .expanded
+        case .neon: .condensed
+        case .black, .glass, .glyph: nil
+        }
+    }
+}
+
+private struct NeonKey: EnvironmentKey {
+    static let defaultValue: Color? = nil
+}
+
 private struct BrutalKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -51,6 +116,12 @@ extension EnvironmentValues {
     var brutal: Bool {
         get { self[BrutalKey.self] }
         set { self[BrutalKey.self] = newValue }
+    }
+
+    /// The neon tube's colour while the Neon theme is on, nil otherwise.
+    var neon: Color? {
+        get { self[NeonKey.self] }
+        set { self[NeonKey.self] = newValue }
     }
 }
 
@@ -392,5 +463,122 @@ private struct ScanIn: ViewModifier, Animatable {
                 startPoint: .leading, endPoint: .trailing
             )
         }
+    }
+}
+
+/// Neon's tube along the open notch's edge, with a white-hot core. It flickers on once as the
+/// notch opens, like a sign warming up: two dim flashes then full, in under half a second (WCAG
+/// allows three flashes a second). Never loops. With Reduce Motion it simply lights.
+struct NeonTube<S: Shape>: View {
+    let shape: S
+    let color: Color
+    /// 0 at rest, 1 once open.
+    let lit: Double
+    let scale: CGFloat
+    /// The shape hangs from the screen's top edge: no tube along it.
+    let hangs: Bool
+    /// Something just finished (a timer, a focus session, a build): the tube runs once through
+    /// every colour, a smooth sweep with no flashing, then settles back.
+    var celebrating = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var ignitions = 0
+    @State private var celebrations = 0
+
+    var body: some View {
+        let width = 1.5 * scale
+        let room = -24 * scale
+        // The colours turn once every 8 seconds while it's open, and hold still with Reduce Motion
+        // or while closed, so nothing redraws for a notch nobody's looking at.
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || lit < 0.01)) { context in
+            let turn = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 8) / 8
+            let gradient = AngularGradient(colors: NeonPalette.tubeColors(color), center: .center, angle: .degrees(turn * 360))
+            ZStack {
+                // Glow as blurred copies, not shadows: a shadow takes one colour, and this light
+                // should carry every colour of the tube.
+                shape.stroke(gradient, lineWidth: width * 4).blur(radius: 10 * scale).opacity(0.55)
+                shape.stroke(gradient, lineWidth: width * 2).blur(radius: 3 * scale)
+                shape.stroke(gradient, lineWidth: width)
+                shape.stroke(Color.white.opacity(0.7), lineWidth: width * 0.4)
+            }
+        }
+        .mask {
+            Rectangle()
+                .padding(.horizontal, room)
+                .padding(.bottom, room)
+                .padding(.top, hangs ? width : room)
+        }
+        .keyframeAnimator(initialValue: 1.0, trigger: ignitions) { tube, power in
+            tube.opacity(lit * power)
+        } keyframes: { _ in
+            KeyframeTrack {
+                if reduceMotion {
+                    LinearKeyframe(1, duration: 0.01)
+                } else {
+                    LinearKeyframe(0, duration: 0.01)
+                    LinearKeyframe(0.7, duration: 0.05)
+                    LinearKeyframe(0.7, duration: 0.08)
+                    LinearKeyframe(0.15, duration: 0.05)
+                    LinearKeyframe(0.15, duration: 0.1)
+                    LinearKeyframe(1, duration: 0.14)
+                }
+            }
+        }
+        .keyframeAnimator(initialValue: 0.0, trigger: celebrations) { tube, hue in
+            tube.hueRotation(.degrees(hue))
+        } keyframes: { _ in
+            KeyframeTrack {
+                if reduceMotion {
+                    LinearKeyframe(0, duration: 0.01)
+                } else {
+                    CubicKeyframe(360, duration: 1.4)
+                    LinearKeyframe(0, duration: 0.001)
+                }
+            }
+        }
+        .onChange(of: lit > 0.5) { _, open in if open { ignitions += 1 } }
+        .onChange(of: celebrating, initial: true) { _, now in if now { celebrations += 1 } }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A one-off burst of neon confetti from the middle of the shape: thirty pieces fly out, fall a
+/// little and fade within 1.4 seconds. No flashing; only shown without Reduce Motion.
+struct ConfettiBurst: View {
+    let scale: CGFloat
+    @State private var start = Date()
+    /// Over: the clock stops, so a long alert doesn't keep redrawing an empty canvas.
+    @State private var done = false
+
+    private static let colors = [NeonPalette.cyan, NeonPalette.pink, NeonPalette.violet, NotchColor.yellow, NotchColor.green]
+    static let duration = 1.4
+
+    /// Where piece `i` is after `t` seconds, from the centre: deterministic, so it's testable.
+    static func position(_ i: Int, at t: Double) -> CGPoint {
+        let angle = Double(i) * 2.399963  // the golden angle spreads them evenly
+        let speed = 70 + Double((i * 37) % 60)
+        return CGPoint(x: cos(angle) * speed * t, y: sin(angle) * speed * t * 0.6 + 60 * t * t)
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: done)) { context in
+            let t = context.date.timeIntervalSince(start)
+            Canvas { canvas, size in
+                guard t < Self.duration else { return }
+                let centre = CGPoint(x: size.width / 2, y: size.height * 0.45)
+                for i in 0..<30 {
+                    let p = Self.position(i, at: t)
+                    let rect = CGRect(x: centre.x + p.x * scale, y: centre.y + p.y * scale, width: 4 * scale, height: 2.4 * scale)
+                    canvas.opacity = max(0, 1 - t / Self.duration)
+                    canvas.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(Self.colors[i % Self.colors.count]))
+                }
+            }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(Self.duration))
+            done = true
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

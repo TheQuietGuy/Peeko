@@ -210,6 +210,8 @@ struct GeneralSettingsView: View {
                 Toggle("Show when idle", isOn: $settings.showWhenIdle)
                 Toggle("Collapse when the pointer leaves", isOn: $settings.collapseOnPointerExit)
                 Toggle("Haptic feedback", isOn: $settings.hapticsEnabled)
+                Toggle("Confetti when things finish", isOn: $settings.celebrations)
+                    .help("A short burst of neon confetti when a timer, focus session, build or download finishes. Never with Reduce Motion.")
                 Toggle("Keyboard shortcuts (⌃⌥ + a letter)", isOn: $settings.keyboardShortcutsEnabled)
             }
 
@@ -345,11 +347,13 @@ struct AppearanceSettingsView: View {
     var body: some View {
         Form {
             Section {
-                HStack(spacing: 24) {
+                // Five themes don't fit one row in a narrow window: they wrap.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 20)], spacing: 16) {
                     themeCard(title: "Black", theme: .black, isSelected: settings.appearance.theme == .black)
                     themeCard(title: "Glass", theme: .glass, isSelected: settings.appearance.theme == .glass)
                     themeCard(title: "Brutal", theme: .brutal, isSelected: settings.appearance.theme == .brutal)
                     themeCard(title: "Dot Matrix", theme: .glyph, isSelected: settings.appearance.theme == .glyph)
+                    themeCard(title: "Neon", theme: .neon, isSelected: settings.appearance.theme == .neon)
                 }
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity)
@@ -382,6 +386,8 @@ struct AppearanceSettingsView: View {
                     ? "Frosted glass that blurs what’s behind it, with softer, springier motion. The part around the camera stays black. More tint is easier to read over bright windows."
                     : settings.appearance.theme == .glyph
                     ? "Monochrome, like an LED display: pure black with a faint grid of unlit dots once it opens. Big numbers and the music bars light up in dots, red is kept for what's urgent, and it moves with precision. At rest it's still just the notch."
+                    : settings.appearance.theme == .neon
+                    ? "Cyberpunk: once it opens, the notch turns to violet glass and a neon tube traces it, its colours turning slowly around the edge, led by the song's colour. It flickers on like a sign warming up, and the line being sung and Pip's eyes glow too. At rest it's still just the notch. With Reduce Motion the colours hold still and there's no flicker."
                     : settings.appearance.theme == .brutal
                     ? "Graphic, like a printed poster: once it opens, the notch gets a crisp white outline and a solid offset plate instead of a soft shadow, buttons are black keys that press down, and it snaps into place without wobbling. Colour comes only from what's happening, like the song's colour on the plate. At rest it's still just the notch."
                     : "The notch itself grows to show what’s happening. Pitch black removes the shadow and outline so the extension is indistinguishable from the notch. On a screen without a notch, it appears in the same spot at the top.")
@@ -560,10 +566,11 @@ struct NowPlayingSettingsView: View {
                     IconToggle(title: "Lyrics", detail: "Timed lyrics under the song, when available. The song name and artist are looked up on lrclib.net", symbol: "quote.bubble.fill", color: .pink, isOn: $settings.lyricsEnabled)
                     if settings.lyricsEnabled {
                         SpotifyLyricsToggle(settings: settings)
+                        IconToggle(title: "NetEase lyrics", detail: "For songs neither lrclib.net nor Spotify has, especially Asian pop. The song name and artist are sent to NetEase Cloud Music, through the endpoints its web player uses; NetEase doesn't offer this publicly and may break it. Your own .lrc or .txt files in Music › Lyrics are always used first", symbol: "music.note.list", color: .red, isOn: $settings.neteaseLyrics)
                         if #available(macOS 15.0, *) {
                             IconToggle(title: "Translate lyrics", detail: "Songs in another language get a translation under the line being sung, made on this Mac. macOS asks to download each language once", symbol: "translate", color: .blue, isOn: $settings.translateLyrics)
                         }
-                        IconToggle(title: "Romanised lyrics", detail: "Korean, Chinese and Japanese kana lyrics spelled in Latin letters, to sing along", symbol: "character.phonetic", color: .indigo, isOn: $settings.romanizeLyrics)
+                        IconToggle(title: "Romanised lyrics", detail: "Korean, Chinese, Japanese kana and Arabic lyrics spelled in Latin letters, to sing along", symbol: "character.phonetic", color: .indigo, isOn: $settings.romanizeLyrics)
                         if !settings.hiddenLyrics.isEmpty || !settings.lyricsOffsets.isEmpty {
                             HStack {
                                 Text("\(settings.hiddenLyrics.count) hidden, \(settings.lyricsOffsets.count) with moved timing")
@@ -1325,6 +1332,12 @@ private struct MiniNotch<Content: View>: View {
                 shape.fill(BrutalPalette.shadow).offset(x: 3, y: 3)
                 shape.fill(.black)
                 shape.stroke(BrutalPalette.edge, lineWidth: 1.5)
+            } else if theme == .neon && !compact {
+                let tube = AngularGradient(colors: NeonPalette.tubeColors(NeonPalette.pink), center: .center)
+                MiniGlass(shape: shape, tint: 0.6, camera: 0)
+                    .overlay(Color(red: 0.05, green: 0.02, blue: 0.13).opacity(0.55).clipShape(shape))
+                shape.stroke(tube, lineWidth: 3).blur(radius: 3)
+                shape.stroke(tube, lineWidth: 1.2)
             } else if theme == .glyph && !compact {
                 shape.fill(.black)
                 DotGrid(pitch: 4, dot: 1, color: GlyphPalette.unlit.opacity(2)).clipShape(shape)

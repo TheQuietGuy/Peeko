@@ -72,7 +72,7 @@ public final class HotKeys {
     nonisolated static func keyCode(_ key: Character) -> UInt32? {
         let codes: [Character: Int] = [
             "A": kVK_ANSI_A, "B": kVK_ANSI_B, "H": kVK_ANSI_H, "L": kVK_ANSI_L, "M": kVK_ANSI_M, "N": kVK_ANSI_N,
-            "O": kVK_ANSI_O, "P": kVK_ANSI_P, "R": kVK_ANSI_R, "S": kVK_ANSI_S, "U": kVK_ANSI_U, "W": kVK_ANSI_W, "X": kVK_ANSI_X, "Y": kVK_ANSI_Y, "Z": kVK_ANSI_Z,
+            "O": kVK_ANSI_O, "P": kVK_ANSI_P, "Q": kVK_ANSI_Q, "R": kVK_ANSI_R, "S": kVK_ANSI_S, "U": kVK_ANSI_U, "V": kVK_ANSI_V, "W": kVK_ANSI_W, "X": kVK_ANSI_X, "Y": kVK_ANSI_Y, "Z": kVK_ANSI_Z,
         ]
         return codes[key].map { UInt32($0) }
     }

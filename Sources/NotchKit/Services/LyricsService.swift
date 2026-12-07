@@ -33,16 +33,23 @@ public final class LyricsService {
     }()
 
     /// Call when the song changes. Pass nil (or switch lyrics off) to clear. With `spotify`, a
-    /// song playing in Spotify that LRCLIB doesn't have is looked up on Spotify too.
-    public func update(for info: NowPlayingInfo?, enabled: Bool, spotify: Bool = false) {
+    /// song playing in Spotify that LRCLIB doesn't have is looked up on Spotify too; with
+    /// `netease`, on NetEase Cloud Music.
+    public func update(for info: NowPlayingInfo?, enabled: Bool, spotify: Bool = false, netease: Bool = false) {
         var key = enabled ? info.flatMap(LyricsLookup.Key.init) : nil
         key?.spotify = spotify && info?.bundleIdentifier == "com.spotify.client"
+        key?.netease = netease
         guard key != currentKey else { return }
         currentKey = key
         lookup?.cancel()
         lookup = nil
         guard let key else {
             current = nil
+            return
+        }
+        // Your own file wins, even over an earlier answer: you may have just added it.
+        if let own = LyricsLookup.localFile(for: key, in: LyricsLookup.localFolder, duration: key.duration.map(Double.init)) {
+            current = own
             return
         }
         if let cached = cache[key] {
@@ -54,10 +61,7 @@ public final class LyricsService {
             // A short wait, so skipping through songs doesn't send a request for each one.
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
-            var found = await Self.fetch(key, session: session)
-            if key.spotify, case .some(nil) = found {
-                found = await SpotifyLyrics.shared.lyrics(for: key)
-            }
+            let found = await Self.find(key, session: session)
             guard !Task.isCancelled, let self else { return }
             // A failed request (offline) isn't remembered, so it's tried again next time.
             if case .some(let lyrics) = found { self.remember(lyrics, for: key) }
@@ -73,14 +77,47 @@ public final class LyricsService {
         }
     }
 
-    /// The outer optional is nil when the lookup failed; the inner one when the song has no
-    /// timed lyrics.
-    nonisolated private static func fetch(_ key: LyricsLookup.Key, session: URLSession) async -> SyncedLyrics?? {
+    /// Every source after your own file: LRCLIB's timed lyrics, Spotify and NetEase when
+    /// they're on, then LRCLIB's plain lyrics with guessed timing. A song LRCLIB marks as
+    /// instrumental stops there. Nil when a lookup failed (offline), so it's tried again.
+    nonisolated private static func find(_ key: LyricsLookup.Key, session: URLSession) async -> SyncedLyrics?? {
+        let duration = key.duration.map(Double.init)
+        guard let lrclib = await fetch(key, session: session) else { return nil }
+        if let synced = lrclib.synced { return .some(synced) }
+        if lrclib.instrumental { return .some(nil) }
+        if key.spotify {
+            guard let spotify = await SpotifyLyrics.shared.lyrics(for: key) else { return nil }
+            if let spotify { return .some(spotify) }
+        }
+        if key.netease {
+            guard let netease = await NetEaseLyrics.lyrics(for: key, session: session) else { return nil }
+            if let netease { return .some(netease) }
+        }
+        return .some(lrclib.plain.flatMap { plain in duration.flatMap { LyricsLookup.estimated(plain: plain, duration: $0) } })
+    }
+
+    private struct LRCLIBAnswer {
+        var synced: SyncedLyrics?
+        var plain: String?
+        var instrumental = false
+    }
+
+    /// Nil when the lookup failed. Notes the first matching plain lyrics and whether the song is
+    /// instrumental on the way.
+    nonisolated private static func fetch(_ key: LyricsLookup.Key, session: URLSession) async -> LRCLIBAnswer? {
+        var answer = LRCLIBAnswer()
+        func note(_ record: LyricsLookup.Record) {
+            guard LyricsLookup.matches(record, key) else { return }
+            if record.instrumental == true { answer.instrumental = true }
+            if answer.plain == nil, let plain = record.plainLyrics, !plain.isEmpty { answer.plain = plain }
+        }
         // The exact match first.
         if let url = LyricsLookup.getURL(for: key) {
             switch await request(url, as: LyricsLookup.Record.self, session: session) {
             case .found(let record):
-                if let lyrics = LyricsLookup.lyrics(from: record, for: key) { return .some(lyrics) }
+                if let lyrics = LyricsLookup.lyrics(from: record, for: key) { return LRCLIBAnswer(synced: lyrics) }
+                note(record)
+                if answer.instrumental { return answer }
             case .notFound:
                 break
             case .failed:
@@ -95,23 +132,24 @@ public final class LyricsService {
         for url in searches.compactMap({ $0 }) {
             switch await request(url, as: [LyricsLookup.Record].self, session: session) {
             case .found(let records):
-                if let lyrics = records.lazy.compactMap({ LyricsLookup.lyrics(from: $0, for: key) }).first { return .some(lyrics) }
+                if let lyrics = records.lazy.compactMap({ LyricsLookup.lyrics(from: $0, for: key) }).first { return LRCLIBAnswer(synced: lyrics) }
+                records.forEach(note)
             case .notFound:
                 continue
             case .failed:
                 return nil
             }
         }
-        return .some(nil)
+        return answer
     }
 
-    private enum Response<Value> {
+    enum Response<Value> {
         case found(Value)
         case notFound
         case failed
     }
 
-    nonisolated private static func request<Value: Decodable>(_ url: URL, as type: Value.Type, session: URLSession) async -> Response<Value> {
+    nonisolated static func request<Value: Decodable>(_ url: URL, as type: Value.Type, session: URLSession) async -> Response<Value> {
         var request = URLRequest(url: url, timeoutInterval: 10)
         // LRCLIB asks apps to say who they are.
         request.setValue("Peeko (https://github.com/TheQuietGuy/Peeko)", forHTTPHeaderField: "User-Agent")
@@ -120,5 +158,17 @@ public final class LyricsService {
         if status == 404 { return .notFound }
         guard status == 200, let value = try? JSONDecoder().decode(Value.self, from: data) else { return .failed }
         return .found(value)
+    }
+}
+
+/// NetEase Cloud Music: search for the song, then fetch its lyrics.
+enum NetEaseLyrics {
+    /// The outer optional is nil when a request failed; the inner one when NetEase has none.
+    static func lyrics(for key: LyricsLookup.Key, session: URLSession) async -> SyncedLyrics?? {
+        guard let search = NetEaseLookup.searchURL(for: LyricsLookup.cleaned(key)) else { return .some(nil) }
+        guard let (data, _) = try? await session.data(from: search) else { return nil }
+        guard let id = NetEaseLookup.songID(from: data, for: key), let url = NetEaseLookup.lyricURL(id: id) else { return .some(nil) }
+        guard let (lyric, _) = try? await session.data(from: url) else { return nil }
+        return .some(NetEaseLookup.lyrics(from: lyric))
     }
 }

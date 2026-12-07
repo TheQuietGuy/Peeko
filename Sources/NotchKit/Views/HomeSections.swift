@@ -218,6 +218,9 @@ private struct TodayHeader: View {
                 ViewThatFits(in: .horizontal) {
                     SectionHeader(symbol: "calendar", tint: NotchColor.red, title: LocalizedStringKey(context.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))), showsChevron: showsChevron)
                     SectionHeader(symbol: "calendar", tint: NotchColor.red, title: LocalizedStringKey(context.date.formatted(.dateTime.weekday(.abbreviated).day())), showsChevron: showsChevron)
+                    // Brutal's wide letters: the short date in standard width rather than "Mo…".
+                    SectionHeader(symbol: "calendar", tint: NotchColor.red, title: LocalizedStringKey(context.date.formatted(.dateTime.weekday(.abbreviated).day())), showsChevron: showsChevron)
+                        .fontWidth(.standard)
                 }
             }
             Spacer(minLength: 4 * s)

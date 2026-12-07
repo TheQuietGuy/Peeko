@@ -1,0 +1,74 @@
+import Foundation
+import SwiftUI
+import Testing
+@testable import NotchKit
+
+@MainActor
+@Suite("Neon Fun features")
+struct NeonFunFeatureTests {
+    @Test func runnerJumpsOnlyFromTheFloorAndScores() {
+        var game = NeonRunner(seed: 7)
+        game.jump()
+        game.step(0.05)
+        #expect(game.y > 0)
+        let height = game.y
+        game.jump()  // no double jump
+        game.step(0.01)
+        #expect(game.y < height + 4)
+        for _ in 0..<20 { game.step(0.05) }
+        #expect(game.score >= 9)
+    }
+
+    @Test func runnerEndsWhenItHitsABlock() {
+        var game = NeonRunner(seed: 3)
+        // Never jumping: the first block reaches the runner within a few seconds.
+        for _ in 0..<200 where !game.isOver { game.step(0.05) }
+        #expect(game.isOver)
+        let score = game.score
+        game.step(0.05)
+        #expect(game.score == score)  // frozen once over
+    }
+
+    @Test func badgesComeFromTheLog() {
+        let calendar = Calendar(identifier: .gregorian)
+        let today = calendar.date(from: DateComponents(year: 2026, month: 12, day: 7))!
+        var log = FocusLog()
+        #expect(FocusBadge.earned(log, on: today, calendar: calendar).isEmpty)
+        for back in 0..<3 { log.add(minutes: 50, on: calendar.date(byAdding: .day, value: -back, to: today)!, calendar: calendar) }
+        #expect(FocusBadge.earned(log, on: today, calendar: calendar) == [.firstFocus, .threeDays])
+        log.add(minutes: 100, on: today, calendar: calendar)
+        #expect(FocusBadge.earned(log, on: today, calendar: calendar).contains(.twoHourDay))
+        #expect(log.week(ending: today, calendar: calendar) == [0, 0, 0, 0, 50, 50, 150])
+    }
+
+    @Test func noiseStaysInRange() {
+        for kind in [FocusSoundKind.brown, .pink] {
+            var noise = NoiseShaper(kind: kind)
+            let samples = (0..<48_000).map { _ in noise.next() }
+            #expect(samples.allSatisfy { abs($0) <= 1.2 })
+            #expect(samples.contains { abs($0) > 0.01 })
+        }
+    }
+
+    @Test func pipShowsHowTheMacIsDoing() {
+        let now = Date()
+        func mood(hovering: Bool = false, hot: Bool = false, low: Bool = false, hour: Int = 14) -> Pip.Mood {
+            Pip.mood(hovering: hovering, celebratedAt: nil, now: now, hour: hour, secondsSinceInput: 0, hot: hot, batteryLow: low)
+        }
+        #expect(mood(hot: true) == .hot)
+        #expect(mood(low: true) == .drowsy)
+        #expect(mood(hot: true, low: true) == .hot)
+        #expect(mood(hovering: true, hot: true) == .curious)
+        #expect(mood(hot: true, hour: 3) == .asleep)
+    }
+
+    @Test func smallPiecesBehave() {
+        #expect(AccessoryBattery(product: "Magic Mouse", percent: 45)?.percent == 45)
+        #expect(AccessoryBattery(product: nil, percent: 45) == nil)
+        #expect(AccessoryBattery(product: "Keyboard", percent: 255) == nil)
+        #expect([0.0, 0.3, 0.6, 0.9, 1.0].map(FocusBloom.stage) == [0, 1, 2, 3, 3])
+        #expect(ConfettiBurst.position(4, at: 0) == .zero)
+        #expect(NotchTheme.glyph.fontDesign == .monospaced && NotchTheme.neon.fontWidth == .condensed && NotchTheme.black.fontDesign == nil)
+        #expect(Set(LauncherItem.allCases.map(\.key)).count == LauncherItem.allCases.count)
+    }
+}

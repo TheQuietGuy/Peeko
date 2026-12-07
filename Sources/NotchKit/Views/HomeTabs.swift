@@ -333,6 +333,8 @@ private struct FeatureShortcutBar: View {
         case .colors: selectedTab == .colors
         case .countdowns: selectedTab == .countdowns
         case .aiUsage: selectedTab == .aiUsage
+        case .arcade: selectedTab == .arcade
+        case .prompter: selectedTab == .prompter
         }
     }
 }

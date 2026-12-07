@@ -125,7 +125,7 @@ struct DemoRender {
             }
             .frame(width: layout.canvasSize.width, height: layout.canvasSize.height)
             .environment(\.colorScheme, .dark)
-            guard let png = theme == .glass ? Self.imageRendererPNG(view) : await Self.layerPNG(view, size: layout.canvasSize) else {
+            guard let png = theme == .glass || theme == .neon ? Self.imageRendererPNG(view) : await Self.layerPNG(view, size: layout.canvasSize) else {
                 Issue.record("couldn't render \(name)")
                 return
             }
@@ -157,6 +157,9 @@ struct DemoRender {
             try await shot("03-lyrics-page-\(theme.rawValue)", theme: theme)
         }
         play(at: 25); try await shot("03-lyrics-page-break")
+        for (name, at) in [("a", 11.0), ("b", 15.0), ("c", 19.0)] {
+            play(at: at); try await shot("03-page-\(name)")
+        }
         // A Korean song with Latin letters on: every tool shows, and the column must still fit.
         let korean = NowPlayingInfo(title: "밤하늘", artist: "Juno Vale", album: "Night Shift", duration: 180, elapsed: 15,
                                     sampledAt: Date(), playbackRate: 1, isPlaying: true, bundleIdentifier: "com.spotify.client")
@@ -226,6 +229,12 @@ struct DemoRender {
         model.open(.stats)
         try await Task.sleep(for: .seconds(4.2))  // two readings, so there's something to show
         try await shot("12-stats")
+
+        // 3.0's new panels.
+        model.showTab(.launcher); try await shot("14-launcher")
+        model.showTab(.arcade); try await shot("15-arcade", theme: .neon)
+        model.notes.setText("Hi everyone, thanks for joining. Today: the Neon Fun update, ten new features, and a new look for every theme.")
+        model.showTab(.prompter); try await shot("16-prompter", theme: .neon)
 
         // The same Home in each theme.
         model.showTab(.home)

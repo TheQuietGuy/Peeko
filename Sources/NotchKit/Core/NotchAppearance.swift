@@ -43,6 +43,10 @@ public enum NotchTheme: String, CaseIterable, Sendable, Codable, Identifiable {
     /// grid of unlit dots once it opens, big numbers and the music bars drawn in lit dots, and
     /// red kept for what's urgent. Crisp motion with only a hint of settle.
     case glyph
+    /// Cyberpunk neon: pure black, and once it opens a glowing tube traces the edge in the song's
+    /// colour (cyan when nothing's playing) that flickers on once, like a sign warming up. The
+    /// current lyric and Pip's eyes glow too. The resting notch stays plain black.
+    case neon
 
     public var id: String { rawValue }
 }

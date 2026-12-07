@@ -18,6 +18,8 @@ public struct SystemDetails: Equatable, Sendable {
     /// GPU utilisation, 0…1, when the graphics driver reports it.
     public var gpu: Double?
     public var battery: BatteryInfo?
+    /// Magic Keyboard, Mouse and Trackpad battery levels, when connected.
+    public var accessories: [AccessoryBattery] = []
     /// 0 nominal, 1 fair, 2 serious, 3 critical (ProcessInfo.ThermalState).
     public var thermal: Int = 0
     public var uptime: TimeInterval = 0
@@ -172,5 +174,18 @@ public enum SparklineMath {
             let share = min(1, max(0, value / top))
             return CGPoint(x: start + step * CGFloat(index), y: size.height - size.height * share)
         }
+    }
+}
+
+/// A wireless accessory's battery: "Magic Keyboard 80%".
+public struct AccessoryBattery: Equatable, Sendable {
+    public var name: String
+    public var percent: Int
+
+    /// Nil without a name or a level in 0…100 (a wired device reports neither).
+    public init?(product: String?, percent: Int?) {
+        guard let product, !product.isEmpty, let percent, (0...100).contains(percent) else { return nil }
+        name = product
+        self.percent = percent
     }
 }

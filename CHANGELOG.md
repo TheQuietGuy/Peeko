@@ -6,6 +6,54 @@ Notch until 1.4.0), newest first. The format follows
 [Semantic Versioning](https://semver.org/): new features bump the middle number, fixes bump the
 last one.
 
+## [3.0.0] - 2026-12-07 — The Neon Fun update
+
+### Added
+- **Neon theme.** Pure black at rest. Once the notch opens, a glowing neon tube traces its edge
+  in the song's colour (cyan when nothing's playing) and flickers on once, like a sign warming
+  up. The line being sung and Pip's eyes glow too. When a timer, focus session, build or
+  download finishes, the tube runs once through every colour. With Reduce Motion it just lights,
+  with no flicker or colour sweep. Choose it in Settings › Appearance.
+- **Lyrics for more songs.**
+  - Songs that LRCLIB has only as plain text now show lyrics, with the timing spread over the
+    song and a "≈" beside the timing buttons to say it's approximate.
+  - Your own lyrics: put `Artist - Title.lrc` (or `Title.lrc`, or `.txt` for plain text) in
+    Music › Lyrics and Peeko uses it first.
+  - **NetEase lyrics** (opt-in, off by default) for songs neither LRCLIB nor Spotify has,
+    especially Asian pop. NetEase doesn't offer this publicly, so it may stop working.
+  - Songs LRCLIB marks as instrumental stop the search there, so no wrong lyrics are guessed
+    for them.
+- **Arabic in Latin letters.** With Romanised lyrics on, Arabic lines are spelled the way people
+  text them ("habibi ya nour al-'in"). Vowels that aren't written in the Arabic are guessed.
+- **Translation** recognises Spanish, French, Italian and Arabic lyrics, as before for other
+  languages (macOS 15 or later).
+
+- **Every theme has its own typeface**, all versions of Apple's system font: Black stays SF
+  Pro, Glass is Rounded, Brutal is Expanded like a poster, Dot Matrix is Mono throughout, and
+  Neon is Condensed like tube lettering. Lyrics follow the theme too.
+- **Neon Runner** (⌃⌥Q, in the grid): a one-button game in the notch. Click to run, click to
+  jump the blocks; it speeds up as you go and remembers your best.
+- **Teleprompter** (⌃⌥V): your Notes, large, scrolling past a reading line at a speed you set.
+  Pair it with Hide from Screen Sharing for calls.
+- **Focus sounds**: brown or pink noise while a Pomodoro runs, made on your Mac (no downloads).
+  It stops when the session pauses or ends.
+- **Focus bloom**: a little flower grows beside the Pomodoro clock, from seed to bloom. It never
+  wilts.
+- **Focus card and badges**: copy a picture of this week's focus (bars, total, streak) with the
+  badges you've earned, like "7 days in a row" or "10 hours focused".
+- **Confetti** when a timer, focus session, build or download finishes (Settings › General;
+  never with Reduce Motion).
+- **Pip reads the room**: narrowed eyes and a bead of sweat when the Mac is running hot, sleepy
+  eyes when the battery is nearly empty.
+- **Big Line** on the lyrics page (in the … menu): just the line being sung, karaoke-size.
+- **Magic Keyboard, Mouse and Trackpad battery** in Stats.
+
+### Changed
+- **Neon, redone**: violet glass instead of black, with nothing held back over the camera, and
+  a tube whose colours turn slowly around the edge, led by the song's colour.
+- The grid holds eight across, so everything still fits on one page, with one-word names.
+- The theme cards in Settings wrap onto a second row in a narrow window.
+
 ## [2.9.0] - 2026-12-05
 
 ### Changed

@@ -183,6 +183,10 @@ public enum HomeTab: String, CaseIterable, Sendable, Codable, Hashable {
     case countdowns
     /// AI agent subscription and rate limit usage tracking.
     case aiUsage
+    /// Neon Runner, the one-button game.
+    case arcade
+    /// Your Notes, large and scrolling, to read from on a call.
+    case prompter
     /// The grid of everything the notch can do. Its Edit button picks the shortcuts beside Home.
     case launcher
 
