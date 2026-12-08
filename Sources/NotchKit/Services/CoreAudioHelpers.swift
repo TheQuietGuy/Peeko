@@ -86,21 +86,26 @@ enum AudioHW {
         return running != 0
     }
 
-    struct InputProcess: Equatable {
+    struct AudioProcess: Equatable {
         var pid: pid_t
         var bundleIdentifier: String?
     }
 
     /// Processes with an active input stream (macOS 14+). Nil if the system can't say.
-    static func processesUsingInput() -> [InputProcess]? {
+    static func processesUsingInput() -> [AudioProcess]? { processes(running: kAudioProcessPropertyIsRunningInput) }
+
+    /// Processes playing sound (macOS 14+). Nil if the system can't say.
+    static func processesUsingOutput() -> [AudioProcess]? { processes(running: kAudioProcessPropertyIsRunningOutput) }
+
+    private static func processes(running property: AudioObjectPropertySelector) -> [AudioProcess]? {
         var listAddress = address(kAudioHardwarePropertyProcessObjectList)
         var size: UInt32 = 0
         guard AudioObjectGetPropertyDataSize(system, &listAddress, 0, nil, &size) == noErr else { return nil }
         return objects(system, listAddress).compactMap { process in
-            let running: UInt32 = value(process, address(kAudioProcessPropertyIsRunningInput), default: 0)
+            let running: UInt32 = value(process, address(property), default: 0)
             guard running != 0 else { return nil }
             let pid: pid_t = value(process, address(kAudioProcessPropertyPID), default: 0)
-            return InputProcess(pid: pid, bundleIdentifier: string(process, address(kAudioProcessPropertyBundleID)))
+            return AudioProcess(pid: pid, bundleIdentifier: string(process, address(kAudioProcessPropertyBundleID)))
         }
     }
 

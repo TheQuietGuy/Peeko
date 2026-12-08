@@ -61,32 +61,18 @@ public final class SpotifyLyrics: NSObject {
 
     /// The song Spotify's app is playing, if it's the one we're looking up.
     nonisolated private static func playingTrackID(matching title: String) async -> String? {
-        await Task.detached {
-            let process = Process()
-            let output = Pipe()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-            process.arguments = ["-e", """
-            with timeout of 3 seconds
-                -- Never start Spotify just to ask.
-                if application id "com.spotify.client" is running then
-                    tell application id "com.spotify.client" to return (id of current track) & linefeed & (name of current track)
-                end if
-            end timeout
-            """]
-            process.standardOutput = output
-            process.standardError = Pipe()
-            guard (try? process.run()) != nil else { return nil }
-            let pid = process.processIdentifier
-            let deadline = DispatchWorkItem { _ = kill(pid, SIGKILL) }
-            DispatchQueue.global().asyncAfter(deadline: .now() + 5, execute: deadline)
-            defer { deadline.cancel() }
-            let bytes = output.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0 else { return nil }
-            let lines = String(decoding: bytes, as: UTF8.self).split(separator: "\n", maxSplits: 1).map(String.init)
-            guard lines.count == 2, LyricsLookup.sameTitle(lines[1], title) else { return nil }
-            return SpotifyLookup.trackID(fromURI: lines[0].trimmingCharacters(in: .whitespaces))
-        }.value
+        let script = """
+        with timeout of 3 seconds
+            -- Never start Spotify just to ask.
+            if application id "com.spotify.client" is running then
+                tell application id "com.spotify.client" to return (id of current track) & linefeed & (name of current track)
+            end if
+        end timeout
+        """
+        guard let printed = await OSAScript.run(script) else { return nil }
+        let lines = printed.split(separator: "\n", maxSplits: 1).map(String.init)
+        guard lines.count == 2, LyricsLookup.sameTitle(lines[1], title) else { return nil }
+        return SpotifyLookup.trackID(fromURI: lines[0].trimmingCharacters(in: .whitespaces))
     }
 
     // MARK: Token

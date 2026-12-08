@@ -40,13 +40,17 @@ struct NowPlayingExpandedView: View {
 
                 VStack(alignment: .leading, spacing: 2 * s) {
                     MediaTitle(title: info?.title ?? "", isPlaying: info?.isPlaying == true, fontSize: 15 * s)
-                    Text(info?.artist.isEmpty == false ? info?.artist ?? "" : service.appName ?? "")
+                    // An untitled source (a voice message) is already titled with the app's name.
+                    Text(info?.artist.isEmpty == false ? info?.artist ?? "" : service.appName == info?.title ? "" : service.appName ?? "")
                         .notchFont(13 * s)
                         .foregroundStyle(NotchColor.secondaryText)
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
+                if info?.bundleIdentifier == "com.apple.Music" {
+                    FavoriteButton(title: info?.title ?? "")
+                }
                 WaveformBars(color: accent, isPlaying: info?.isPlaying == true, spectrum: model.spectrum)
                     .frame(width: 24 * s, height: 18 * s)
             }
@@ -85,12 +89,76 @@ struct NowPlayingExpandedView: View {
                 .frame(maxWidth: .infinity)
                 // Where the sound plays, at the edge like AirPlay in Control Center.
                 .overlay(alignment: .trailing) { AudioOutputPicker(output: model.audioOutput) }
+                .overlay(alignment: .leading) { SleepTimerMenu(service: service) }
                 .padding(.top, 4 * s)
             }
         }
         .animation(.smooth(duration: 0.3), value: model.showsLyricsPage)
         .padding(.horizontal, 22 * s)
         .frame(maxHeight: .infinity)
+    }
+}
+
+/// The heart on Apple Music's song, like the one in Music's own player.
+private struct FavoriteButton: View {
+    let title: String
+    @State private var favorite: Bool?
+    /// Music is only asked once the heart has been used: asking starts macOS's "control Music"
+    /// permission prompt, which shouldn't appear just from looking at the song.
+    @AppStorage("music.favoriteUsed") private var used = false
+    @Environment(\.notchScale) private var s
+
+    var body: some View {
+        Button {
+            used = true
+            Task { favorite = await MusicFavorite.state(toggle: true) ?? favorite }
+        } label: {
+            Image(systemName: favorite == true ? "heart.fill" : "heart")
+                .notchFont(14 * s, weight: .semibold)
+                .foregroundStyle(favorite == true ? NotchColor.red : NotchColor.secondaryText)
+                .frame(width: 24 * s, height: 24 * s)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableButtonStyle())
+        .task(id: title) { favorite = used ? await MusicFavorite.state() : nil }
+        .help(favorite == true ? "Remove from Favorites" : "Favorite")
+        .accessibilityLabel(Text("Favorite"))
+        .accessibilityValue(Text(favorite == true ? "On" : "Off"))
+    }
+}
+
+/// Pauses the music after a while, for falling asleep to it.
+private struct SleepTimerMenu: View {
+    let service: NowPlayingService
+    @Environment(\.notchScale) private var s
+
+    var body: some View {
+        Menu {
+            ForEach([15, 30, 45, 60, 90], id: \.self) { minutes in
+                Button("\(minutes) minutes") { service.sleep(after: minutes) }
+            }
+            if service.sleepAt != nil {
+                Divider()
+                Button("Turn Off") { service.sleep(after: nil) }
+            }
+        } label: {
+            HStack(spacing: 3 * s) {
+                Image(systemName: service.sleepAt == nil ? "moon.zzz" : "moon.zzz.fill")
+                if let sleepAt = service.sleepAt {
+                    Text(timerInterval: Date()...sleepAt, countsDown: true)
+                        .notchFont(11 * s, weight: .semibold)
+                }
+            }
+            .notchFont(14 * s, weight: .semibold)
+            .foregroundStyle(service.sleepAt == nil ? NotchColor.secondaryText : NotchColor.accent(service.accent))
+            .frame(height: 26 * s)
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(service.sleepAt == nil ? "Sleep timer" : "Music pauses when the timer ends")
+        .accessibilityLabel(Text("Sleep timer"))
     }
 }
 

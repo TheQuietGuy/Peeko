@@ -77,10 +77,15 @@ struct LyricsChainTests {
         return LyricsService(session: URLSession(configuration: configuration))
     }
 
+    /// Waits for the lookup instead of a fixed time, which lost the race on a busy machine.
+    private func waitUntil(_ done: () -> Bool) async throws {
+        for _ in 0..<50 where !done() { try await Task.sleep(for: .milliseconds(100)) }
+    }
+
     @Test func plainLyricsAreShownWithGuessedTiming() async throws {
         let lyrics = service()
         lyrics.update(for: NowPlayingInfo(title: "Quiet Song", artist: "Band", duration: 200), enabled: true)
-        try await Task.sleep(for: .seconds(1.2))
+        try await waitUntil { lyrics.current != nil }
         #expect(lyrics.current?.estimated == true)
         #expect(lyrics.current?.lines.map(\.text) == ["One line", "Two lines"])
     }
@@ -89,7 +94,7 @@ struct LyricsChainTests {
         let lyrics = service()
         // NetEase would answer 500 (a failure, not remembered); an instrumental never asks it.
         lyrics.update(for: NowPlayingInfo(title: "Interlude", artist: "Band", duration: 200), enabled: true, netease: true)
-        try await Task.sleep(for: .seconds(1.2))
+        try await waitUntil { !lyrics.cache.isEmpty }
         #expect(lyrics.current == nil)
         #expect(lyrics.cache.values.contains { $0 == nil })
     }

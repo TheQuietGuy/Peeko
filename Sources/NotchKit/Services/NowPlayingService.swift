@@ -62,6 +62,20 @@ public final class NowPlayingService {
         return info.isPlaying || isLingering
     }
 
+    /// Apps that play sound without telling Now Playing: Telegram's App Store app (voice
+    /// messages) and WhatsApp (voice notes). They're shown from their sound alone, by name.
+    static let soundOnlyApps: Set<String> = ["ru.keepcoder.Telegram", "net.whatsapp.WhatsApp"]
+    /// True while the notch shows one of them. It has no remote controls, so the buttons open it.
+    public private(set) var isSoundOnly = false
+    @ObservationIgnored private var soundTask: Task<Void, Never>?
+    /// The sound-only app heard on the last check: it shows only when heard twice in a row, so a
+    /// message sound (under a second) doesn't flash the notch.
+    @ObservationIgnored private var heardBefore: String?
+
+    /// When the sleep timer pauses the music, or nil.
+    public private(set) var sleepAt: Date?
+    @ObservationIgnored private var sleepTask: Task<Void, Never>?
+
     @ObservationIgnored private let bridge = MediaBridgeClient()
     @ObservationIgnored private var lingerTask: Task<Void, Never>?
     @ObservationIgnored private var resolvedBundleIdentifier: String?
@@ -96,10 +110,24 @@ public final class NowPlayingService {
 
     public func start() {
         bridge.start()
+        soundTask?.cancel()
+        soundTask = Task { [weak self] in
+            // Polled: Core Audio's "is running output" listener doesn't fire on macOS 15.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                guard let self else { return }
+                if isSoundOnly || info?.isPlaying != true {
+                    checkSoundOnly(playingApps: AudioHW.processesUsingOutput()?.compactMap(\.bundleIdentifier) ?? [],
+                                   inCall: AudioHW.processesUsingInput()?.compactMap(\.bundleIdentifier) ?? [])
+                }
+            }
+        }
     }
 
     public func stop() {
         bridge.stop()
+        soundTask?.cancel()
+        sleep(after: nil)
         lingerTask?.cancel()
         pruneTask?.cancel()
     }
@@ -115,7 +143,21 @@ public final class NowPlayingService {
 
     // MARK: Controls
 
+    /// Pauses whatever is playing after this many minutes; nil turns the timer off.
+    public func sleep(after minutes: Int?) {
+        sleepTask?.cancel()
+        sleepAt = minutes.map { Date().addingTimeInterval(TimeInterval($0 * 60)) }
+        guard let minutes else { return }
+        sleepTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(minutes * 60))
+            guard !Task.isCancelled, let self else { return }
+            sleepAt = nil
+            if info?.isPlaying == true, !isSoundOnly { togglePlayPause() }
+        }
+    }
+
     public func togglePlayPause() {
+        if isSoundOnly { return openSourceApp() }
         guard var current = info else { return }
         let now = Date()
         current.elapsed = current.elapsed(at: now)
@@ -127,10 +169,12 @@ public final class NowPlayingService {
     }
 
     public func nextTrack() {
+        if isSoundOnly { return openSourceApp() }
         bridge.send("next")
     }
 
     public func previousTrack() {
+        if isSoundOnly { return openSourceApp() }
         bridge.send("previous")
     }
 
@@ -157,6 +201,22 @@ public final class NowPlayingService {
 
     // MARK: Updates
 
+    /// Shows a sound-only app while it plays and nothing else is, and clears it when it stops.
+    /// shortcut: a paused player it covered comes back only when that player next reports.
+    /// An app also using the microphone (`inCall`) is on a call, not playing a voice note.
+    func checkSoundOnly(playingApps: [String], inCall: [String] = []) {
+        let heard = playingApps.first { Self.soundOnlyApps.contains($0) && !inCall.contains($0) }
+        let app = heard == heardBefore || heard == info?.bundleIdentifier ? heard : nil
+        heardBefore = heard
+        if isSoundOnly, app != info?.bundleIdentifier {
+            isSoundOnly = false
+            apply(nil, artworkData: nil)
+        }
+        guard let app, !isSoundOnly, info?.isPlaying != true else { return }
+        apply(NowPlayingInfo(title: "", isPlaying: true, bundleIdentifier: app), artworkData: nil, settled: true)
+        isSoundOnly = true
+    }
+
     func handle(_ parsed: ParsedBridgeMessage) {
         switch parsed.message {
         case .ready:
@@ -164,6 +224,10 @@ public final class NowPlayingService {
         case .error:
             break
         case .nowPlaying(let newInfo, let artworkData):
+            // A real report while a sound-only app showed: it's playing too and only goes away
+            // if that report is nothing.
+            if isSoundOnly, newInfo == nil { return }
+            isSoundOnly = false
             apply(newInfo, artworkData: artworkData, accent: parsed.artworkAccent)
         }
     }
@@ -220,6 +284,7 @@ public final class NowPlayingService {
         let previous = snapshotOfCurrent(at: now)
         updateArtwork(for: newInfo, data: artworkData, accent: newAccent)
         updateSourceApp(identifier)
+        if !newInfo.hasContent { newInfo.title = appName ?? identifier ?? "" }
         if key != currentKey, settled { lastShownReport = .distantPast }
         currentKey = key
         trackOtherSources(previous: previous, now: now)

@@ -6,6 +6,29 @@ Notch until 1.4.0), newest first. The format follows
 [Semantic Versioning](https://semver.org/): new features bump the middle number, fixes bump the
 last one.
 
+## [3.1.0] - 2026-12-08 — More music sources
+
+### Added
+- **Telegram and other untitled audio.** Voice messages and audio files without song tags
+  (Telegram Desktop, and any app that plays without a title) now show in the notch under the
+  app's name, with its controls, like Control Center.
+- **Voice notes from apps that don't report them.** Telegram's App Store app and WhatsApp don't
+  tell macOS what they're playing; Peeko now shows them while they play, from their sound
+  alone. Message sounds and calls are left out, and the buttons open the app.
+- **Sleep timer** on the music view: pause after 15 to 90 minutes, with a countdown.
+- **Favourite button** for Apple Music songs, like the heart in Music's own player. macOS asks
+  once for permission to control Music, the first time you tap it.
+- **Scrobbling to ListenBrainz** (Settings › Now Playing): paste your token once and each song
+  you play for half its length, or 4 minutes, is logged to your profile. Only the artist, title,
+  album and length are sent; the token stays in the Keychain.
+- **Google Calendar** (Settings › Home & Widgets › Calendar): shows whether a Google account is
+  connected, and opens Internet Accounts to add one. Its events then appear in the notch like
+  any other calendar's, without Peeko ever seeing your Google password.
+
+### Fixed
+- Two lyrics tests that waited a fixed time could fail on a busy Mac; they now wait for the
+  answer.
+
 ## [3.0.5] - 2026-12-07
 
 ### Changed
@@ -16,6 +39,12 @@ last one.
   title. Brutal's big numbers are always bold, like a poster, and Dot Matrix uses its biggest
   dots for small text so it stays readable. Settings keeps the system font. All five are free under the SIL Open Font License,
   included in the app.
+
+### Fixed
+- **The notch now steps aside for more full-screen apps and games.** On Macs with a notch,
+  apps that go full screen below the camera housing weren't noticed, and neither were games
+  that open their full-screen window a few seconds after launch or Windows games run through
+  Wine, CrossOver, Whisky or Marquee (like Counter-Strike 2).
 
 ## [3.0.0] - 2026-12-07 — The Neon Fun update
 

@@ -254,7 +254,7 @@ private struct SettingsRootView: View {
                         case .softwareUpdate:
                             SoftwareUpdateSettingsView(settings: model.settings, updater: model.updater)
                         case .nowPlaying:
-                            NowPlayingSettingsView(settings: model.settings, nowPlaying: model.nowPlaying)
+                            NowPlayingSettingsView(settings: model.settings, nowPlaying: model.nowPlaying, listenBrainz: model.listenBrainz)
                         case .codingAssistants:
                             CodingAssistantSettingsView(settings: model.settings, aiUsage: model.aiUsage)
                         }
@@ -262,7 +262,7 @@ private struct SettingsRootView: View {
                     case .appearance: AppearanceSettingsView(settings: model.settings)
                     case .activities: ActivitiesSettingsView(settings: model.settings)
                     case .home: HomeSettingsView(settings: model.settings, calendar: model.calendar, shortcuts: model.shortcuts)
-                    case .nowPlaying: NowPlayingSettingsView(settings: model.settings, nowPlaying: model.nowPlaying)
+                    case .nowPlaying: NowPlayingSettingsView(settings: model.settings, nowPlaying: model.nowPlaying, listenBrainz: model.listenBrainz)
                     case .codingAssistants: CodingAssistantSettingsView(settings: model.settings, aiUsage: model.aiUsage)
                     case .shortcuts: ShortcutsSettingsView(settings: model.settings, shortcuts: model.shortcuts)
                     case .about: AboutSettingsView()

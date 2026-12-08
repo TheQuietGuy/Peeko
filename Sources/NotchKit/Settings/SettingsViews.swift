@@ -557,6 +557,7 @@ private struct SpotifyLyricsToggle: View {
 struct NowPlayingSettingsView: View {
     @Bindable var settings: SettingsStore
     let nowPlaying: NowPlayingService
+    let listenBrainz: ListenBrainz
 
     var body: some View {
         Form {
@@ -595,6 +596,7 @@ struct NowPlayingSettingsView: View {
                 }
             }
             if settings.nowPlayingEnabled {
+                ListenBrainzSection(listenBrainz: listenBrainz)
                 NowPlayingAppsSection(settings: settings)
                 Section {
                     Picker("Keep paused media for", selection: $settings.pausedMediaLinger) {
@@ -610,6 +612,48 @@ struct NowPlayingSettingsView: View {
 
     private static func label(for seconds: TimeInterval) -> String {
         seconds < 60 ? "\(Int(seconds)) seconds" : (seconds == 60 ? "1 minute" : "\(Int(seconds / 60)) minutes")
+    }
+}
+
+/// Scrobbling: paste a ListenBrainz token once, and every song you listen to is logged there.
+private struct ListenBrainzSection: View {
+    let listenBrainz: ListenBrainz
+    @State private var token = ""
+    @State private var checking = false
+    @State private var failed = false
+
+    var body: some View {
+        Section {
+            if let name = listenBrainz.username {
+                LabeledContent("Scrobbling to ListenBrainz as \(name)") {
+                    Button("Disconnect") { listenBrainz.disconnect() }
+                }
+            } else {
+                SecureField("ListenBrainz user token", text: $token)
+                    .onSubmit(connect)
+                HStack {
+                    Link("Get your token", destination: URL(string: "https://listenbrainz.org/settings/")!)
+                    Spacer()
+                    if failed { Text("That token didn't work").foregroundStyle(.red) }
+                    Button("Connect", action: connect).disabled(token.isEmpty || checking)
+                }
+                .font(.callout)
+            }
+        } header: {
+            Text("Scrobbling")
+        } footer: {
+            Text("Each song you play for half its length (or 4 minutes) is logged to your ListenBrainz profile: artist, title and album, nothing else. Your token stays in the Keychain.")
+        }
+    }
+
+    private func connect() {
+        checking = true
+        failed = false
+        Task {
+            failed = !(await listenBrainz.connect(token: token))
+            checking = false
+            if !failed { token = "" }
+        }
     }
 }
 
@@ -979,9 +1023,22 @@ struct HomeSettingsView: View {
                             Button("Open Privacy Settings") { calendar.openPrivacySettings() }
                         }
                     }
+                    if calendar.access == .granted {
+                        LabeledContent("Google Calendar") {
+                            if calendar.googleAccounts.isEmpty {
+                                Button("Add Google Account") { calendar.openInternetAccounts() }
+                            } else {
+                                Text(calendar.googleAccounts.joined(separator: ", ")).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                 }
             } header: {
                 Text("Calendar")
+            } footer: {
+                if settings.calendarEnabled, calendar.access == .granted {
+                    Text("Peeko shows every calendar your Mac syncs. Add your Google account in Internet Accounts with Calendars switched on, and its events appear here and in the notch within a minute. Peeko never sees your Google password.")
+                }
             }
 
             Section {

@@ -102,7 +102,12 @@ public enum BridgeMessage: Equatable, Sendable {
             .flatMap { $0.count <= maximumArtworkBytes ? $0 : nil }
         let title = boundedText(dictionary["title"] as? String)
         let artist = boundedText(dictionary["artist"] as? String)
-        guard (dictionary["hasInfo"] as? Bool) == true, !title.isEmpty || !artist.isEmpty else {
+        let bundleID = boundedText(dictionary["bundleID"] as? String)
+        let playing = (dictionary["playing"] as? Bool) ?? false
+        // Telegram voice messages and untagged files play with no title; like Control Center,
+        // they still count while playing, shown under the app's name.
+        guard (dictionary["hasInfo"] as? Bool) == true,
+              !title.isEmpty || !artist.isEmpty || (playing && !bundleID.isEmpty) else {
             return .nowPlaying(info: nil, artwork: nil)
         }
 
@@ -115,8 +120,8 @@ public enum BridgeMessage: Equatable, Sendable {
             elapsed: finiteNonNegative(dictionary["elapsed"]),
             sampledAt: finitePositive(dictionary["timestamp"]).map(Date.init(timeIntervalSince1970:)),
             playbackRate: (dictionary["rate"] as? NSNumber)?.doubleValue ?? 0,
-            isPlaying: (dictionary["playing"] as? Bool) ?? false,
-            bundleIdentifier: (dictionary["bundleID"] as? String).flatMap { boundedText($0).isEmpty ? nil : boundedText($0) },
+            isPlaying: playing,
+            bundleIdentifier: bundleID.isEmpty ? nil : bundleID,
             processIdentifier: (pid ?? 0) > 0 ? pid : nil,
             artworkKey: boundedText(dictionary["artworkKey"] as? String)
         )

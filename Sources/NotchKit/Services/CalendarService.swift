@@ -79,6 +79,9 @@ public final class CalendarService {
 
     public internal(set) var access: Access = .notAsked
     public internal(set) var events: [CalendarEvent] = []
+    /// Google accounts macOS syncs (System Settings › Internet Accounts). Their calendars come
+    /// through EventKit like any other, so this only tells Settings whether Google is connected.
+    public private(set) var googleAccounts: [String] = []
 
     /// Called when an event is about to start.
     @ObservationIgnored public var onReminder: ((CalendarEvent) -> Void)?
@@ -162,6 +165,20 @@ public final class CalendarService {
         reload()
     }
 
+    /// Where a Google account is added, after which its calendars show up here by themselves.
+    public func openInternetAccounts() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// shortcut: spots Google by the account's name ("Google", or a Gmail address), as macOS
+    /// names it; a Workspace account renamed to something else isn't recognised as Google.
+    nonisolated static func isGoogle(_ accountName: String) -> Bool {
+        let name = accountName.lowercased()
+        return name.contains("google") || name.contains("gmail")
+    }
+
     public func openPrivacySettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") {
             NSWorkspace.shared.open(url)
@@ -188,6 +205,7 @@ public final class CalendarService {
             scheduleReminder()
             return
         }
+        googleAccounts = store.sources.map(\.title).filter(Self.isGoogle)
         let range = CalendarRules.loadRange(at: Date())
         let predicate = store.predicateForEvents(withStart: range.start, end: range.end, calendars: nil)
         let fresh = store.events(matching: predicate)

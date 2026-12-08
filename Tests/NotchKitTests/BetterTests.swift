@@ -53,15 +53,25 @@ struct FullScreenDetectorTests {
     let display = CGRect(x: 0, y: 0, width: 1470, height: 956)
 
     @Test func aWindowCoveringTheDisplayIsFullScreen() {
-        let windows = [FullScreenDetector.Window(ownerPID: 42, layer: 0, bounds: display)]
-        #expect(FullScreenDetector.isFullScreen(frontmostPID: 42, windows: windows, display: display))
-        #expect(!FullScreenDetector.isFullScreen(frontmostPID: 7, windows: windows, display: display), "another app's window")
+        let windows = [FullScreenDetector.Window(layer: 0, bounds: display)]
+        #expect(FullScreenDetector.isFullScreen(windows: windows, display: display))
+        let small = FullScreenDetector.Window(layer: 0, bounds: CGRect(x: 100, y: 100, width: 600, height: 400))
+        #expect(!FullScreenDetector.isFullScreen(windows: [small] + windows, display: display), "a window in front of it")
+        let elsewhere = FullScreenDetector.Window(layer: 0, bounds: CGRect(x: 1470, y: 0, width: 600, height: 400))
+        #expect(FullScreenDetector.isFullScreen(windows: [elsewhere] + windows, display: display), "a window on another display")
     }
 
     @Test func zoomedWindowsAndOverlaysDontCount() {
-        let zoomed = FullScreenDetector.Window(ownerPID: 42, layer: 0, bounds: CGRect(x: 0, y: 32, width: 1470, height: 924))
-        let overlay = FullScreenDetector.Window(ownerPID: 42, layer: 25, bounds: display)
-        #expect(!FullScreenDetector.isFullScreen(frontmostPID: 42, windows: [zoomed, overlay], display: display))
+        let zoomed = FullScreenDetector.Window(layer: 0, bounds: CGRect(x: 0, y: 32, width: 1470, height: 924))
+        let overlay = FullScreenDetector.Window(layer: 25, bounds: display)
+        #expect(!FullScreenDetector.isFullScreen(windows: [zoomed, overlay], display: display))
+    }
+
+    @Test func fullScreenBelowTheCameraHousingCounts() {
+        let belowNotch = FullScreenDetector.Window(layer: 0, bounds: CGRect(x: 0, y: 32, width: 1470, height: 924))
+        let menuBar = FullScreenDetector.Window(layer: 24, bounds: CGRect(x: 0, y: 0, width: 1470, height: 33))
+        #expect(FullScreenDetector.isFullScreen(windows: [belowNotch], display: display, cameraInset: 32), "menu bar hidden: full screen")
+        #expect(!FullScreenDetector.isFullScreen(windows: [belowNotch, menuBar], display: display, cameraInset: 32), "menu bar shown: just zoomed")
     }
 
     @Test func secondDisplayCoordinates() {

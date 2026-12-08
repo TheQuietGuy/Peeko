@@ -57,6 +57,41 @@ struct NowPlayingAppChoiceTests {
         #expect(service.isActivityVisible)
     }
 
+    @Test func anUntitledVoiceMessageShowsTheAppsName() throws {
+        let line = #"{"type":"nowPlaying","hasInfo":true,"bundleID":"com.apple.finder","playing":true,"duration":12}"#
+        guard case .nowPlaying(let info?, _) = try #require(BridgeMessage.parse(Data(line.utf8))) else {
+            Issue.record("an untitled report that's playing should count"); return
+        }
+        let service = NowPlayingService()
+        service.apply(info, artworkData: nil)
+        #expect(service.info?.title == "Finder")
+        #expect(service.isActivityVisible)
+    }
+
+    @Test func aVoiceNoteIsShownFromItsSoundAlone() {
+        let service = NowPlayingService()
+        service.checkSoundOnly(playingApps: ["com.apple.finder"])
+        #expect(service.info == nil, "only apps known not to report Now Playing")
+
+        service.checkSoundOnly(playingApps: ["com.apple.finder", "net.whatsapp.WhatsApp"])
+        #expect(service.info == nil, "heard once: could be a message sound")
+        service.checkSoundOnly(playingApps: ["net.whatsapp.WhatsApp"])
+        #expect(service.isSoundOnly && service.isActivityVisible)
+        #expect(service.info?.bundleIdentifier == "net.whatsapp.WhatsApp")
+
+        service.checkSoundOnly(playingApps: [])
+        #expect(!service.isSoundOnly && service.info == nil, "gone when it stops")
+
+        service.checkSoundOnly(playingApps: ["net.whatsapp.WhatsApp"], inCall: ["net.whatsapp.WhatsApp"])
+        service.checkSoundOnly(playingApps: ["net.whatsapp.WhatsApp"], inCall: ["net.whatsapp.WhatsApp"])
+        #expect(service.info == nil, "a call isn't a voice note")
+
+        service.apply(playing("Song", "com.apple.finder"), artworkData: nil)
+        service.checkSoundOnly(playingApps: ["net.whatsapp.WhatsApp"])
+        service.checkSoundOnly(playingApps: ["net.whatsapp.WhatsApp"])
+        #expect(service.info?.title == "Song", "a real player that's playing wins")
+    }
+
     @Test func aHiddenAppTakingOverClearsTheNotch() {
         let service = NowPlayingService()
         service.appFilter = MediaAppFilter(mode: .chosen, allowed: ["com.apple.finder"])

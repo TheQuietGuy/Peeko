@@ -304,15 +304,17 @@ public final class IslandWindowController {
         panel.orderFrontRegardless()
     }
 
-    /// Checks now, and again once a Space switch has finished animating, because the full-screen
-    /// window only lands after it.
+    /// Checks now, again once a Space switch has finished animating (the full-screen window only
+    /// lands after it), and a few seconds on, for games that open their window after loading.
     private func updateFullScreen() {
         applyFullScreen()
         fullScreenRecheck?.cancel()
         fullScreenRecheck = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(600))
-            guard !Task.isCancelled else { return }
-            self?.applyFullScreen()
+            for delay in [600, 2_000, 5_000] as [Int] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                guard !Task.isCancelled else { return }
+                self?.applyFullScreen()
+            }
         }
     }
 
@@ -333,21 +335,18 @@ public final class IslandWindowController {
 
     private func frontAppIsFullScreen() -> Bool {
         guard let screen,
-              let front = NSWorkspace.shared.frontmostApplication,
-              front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
               let primary = NSScreen.screens.first,
               let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
         else { return false }
         let windows = info.compactMap { entry -> FullScreenDetector.Window? in
-            guard let pid = entry[kCGWindowOwnerPID as String] as? Int32,
-                  let layer = entry[kCGWindowLayer as String] as? Int,
+            guard let layer = entry[kCGWindowLayer as String] as? Int,
                   let boundsDict = entry[kCGWindowBounds as String] as? NSDictionary,
                   let bounds = CGRect(dictionaryRepresentation: boundsDict as CFDictionary)
             else { return nil }
-            return FullScreenDetector.Window(ownerPID: pid, layer: layer, bounds: bounds)
+            return FullScreenDetector.Window(layer: layer, bounds: bounds)
         }
         let display = FullScreenDetector.windowListRect(forScreenFrame: screen.frame, primaryHeight: primary.frame.height)
-        return FullScreenDetector.isFullScreen(frontmostPID: front.processIdentifier, windows: windows, display: display)
+        return FullScreenDetector.isFullScreen(windows: windows, display: display, cameraInset: screen.safeAreaInsets.top)
     }
 
     /// Screen-capture exclusion and the full-screen switch follow Settings live.

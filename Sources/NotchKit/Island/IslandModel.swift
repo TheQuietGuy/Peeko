@@ -19,6 +19,7 @@ public final class IslandModel {
     public let levels: LevelMonitor
     public let clipboard: ClipboardMonitor
     public let lyrics = LyricsService()
+    public let listenBrainz = ListenBrainz()
     public let notes: NotesStore
     public let stopwatch: StopwatchService
     public let keepAwake = KeepAwakeService()
@@ -227,6 +228,7 @@ public final class IslandModel {
         observeActivities()
         observeSettings()
         observeLyrics()
+        observeScrobbles()
         observeFocusSound()
         // Set once, before the tap ever starts: its audio queue reads it.
         audioTap.onLevels = { [weak self] levels in
@@ -1363,6 +1365,17 @@ public final class IslandModel {
         guard let image = renderer.nsImage else { return false }
         NSPasteboard.general.clearContents()
         return NSPasteboard.general.writeObjects([image])
+    }
+
+    /// Tells ListenBrainz about each song, when it's connected.
+    private func observeScrobbles() {
+        listenBrainz.update(settings.nowPlayingEnabled ? nowPlaying.info : nil)
+        withObservationTracking {
+            _ = nowPlaying.info
+            _ = listenBrainz.username
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.observeScrobbles() }
+        }
     }
 
     /// Looks up lyrics whenever the song changes (or lyrics are switched on or off).

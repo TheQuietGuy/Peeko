@@ -223,6 +223,7 @@ struct NowPlayingTests {
     @Test func emptyOrInvalidInfoMeansNothingPlaying() {
         #expect(BridgeMessage.parse(Data(#"{"type":"nowPlaying","hasInfo":false}"#.utf8)) == .nowPlaying(info: nil, artwork: nil))
         #expect(BridgeMessage.parse(Data(#"{"type":"nowPlaying","hasInfo":true,"title":"","artist":""}"#.utf8)) == .nowPlaying(info: nil, artwork: nil))
+        #expect(BridgeMessage.parse(Data(#"{"type":"nowPlaying","hasInfo":true,"bundleID":"com.tdesktop.Telegram","playing":false}"#.utf8)) == .nowPlaying(info: nil, artwork: nil), "untitled and paused")
         #expect(BridgeMessage.parse(Data("not json".utf8)) == nil)
         #expect(BridgeMessage.parse(Data(#"{"type":"mystery"}"#.utf8)) == nil)
         #expect(BridgeMessage.parse(Data(#"{"type":"ready"}"#.utf8)) == .ready)
