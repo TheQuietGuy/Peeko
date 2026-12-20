@@ -24,6 +24,11 @@ struct IslandRootView: View {
         let neon = appearance.theme == .neon ? NeonPalette.tube(playing && model.settings.songGlow ? model.nowPlaying.accent : nil) : nil
 
         ZStack(alignment: .topLeading) {
+            // Pulse to the beat: the song's colour flares around the notch on every beat and
+            // fades, and the notch itself stays still. Brutal is all hard edges, so not there.
+            if playing, model.settings.beatPulse, !reduceMotion, !brutal {
+                BeatGlow(layout: layout, color: songColor ?? neon ?? NotchColor.accent(model.nowPlaying.accent), beat: model.beatCount)
+            }
             // Only the bubble splitting off (or merging back) melts; the notch itself keeps crisp
             // edges as it opens and closes.
             if appearance.theme == .glass || appearance.theme == .neon {
@@ -216,7 +221,7 @@ struct IslandContentLayer: View {
     }
 
     private var contentTransition: AnyTransition {
-        if nookWasOpen && presentation.homeTab != nil { return .nookTab }
+        if nookWasOpen && presentation.homeTab != nil { return .nookTab(step: reduceMotion ? 0 : model.tabStep) }
         guard Motion.isOpenView(presentation) else { return .islandCompactContent }
         return glyph && !reduceMotion ? .glyphOpenContent : .islandOpenContent
     }
@@ -365,6 +370,8 @@ struct NotchContent: View {
                 case .aiUsage: AIUsagePanelBody(model: model)
                 case .arcade: ArcadePanelBody(model: model)
                 case .prompter: PrompterPanelBody(model: model)
+                case .studio: StudioPanelBody(model: model)
+                case .visualizer: VisualizerPanelBody(model: model)
                 case .launcher: LauncherBody(model: model)
                 }
             }
@@ -454,5 +461,33 @@ private struct ActivityHeader: View {
         case .stats: "Stats"
         case .aiUsage: "AI Agent Usage"
         }
+    }
+}
+
+/// The notch's outline in the song's colour, invisible at rest. Each beat flares it into a soft
+/// glow that fades within half a second.
+private struct BeatGlow: View {
+    let layout: IslandLayout
+    let color: Color
+    let beat: Int
+
+    var body: some View {
+        IslandShape(topRadius: layout.topRadius, bottomRadius: layout.bottomRadius, flare: layout.flare)
+            .stroke(color, lineWidth: 2)
+            .frame(width: max(layout.pill.width, 1), height: max(layout.pill.height, 1))
+            .offset(x: layout.pill.minX, y: layout.pill.minY)
+            .keyframeAnimator(initialValue: 0.0, trigger: beat) { content, glow in
+                content
+                    .shadow(color: color.opacity(0.9 * glow), radius: 4 + 14 * glow)
+                    .opacity(glow)
+            } keyframes: { _ in
+                KeyframeTrack {
+                    CubicKeyframe(1, duration: 0.05)
+                    CubicKeyframe(0, duration: 0.45)
+                }
+            }
+            .frame(width: layout.canvasSize.width, height: layout.canvasSize.height, alignment: .topLeading)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

@@ -18,6 +18,19 @@ public enum FFTProcessor {
     /// Music has much less energy in the highs, so higher bands are lifted to move as much.
     public static let barTilt: [Double] = [0, 1, 3, 6, 10, 14]
 
+    /// The Visualizer page's 32 bands from 40 Hz to 16 kHz, evenly spaced in mels (how pitch is
+    /// heard), so even the lowest band is a few FFT bins wide and never sits dead.
+    public static let wideBands: [ClosedRange<Double>] = {
+        func mel(_ f: Double) -> Double { 2595 * log10(1 + f / 700) }
+        func hz(_ m: Double) -> Double { 700 * (pow(10, m / 2595) - 1) }
+        let low = mel(40), high = mel(16000)
+        return (0..<32).map { i in
+            hz(low + (high - low) * Double(i) / 32)...hz(low + (high - low) * Double(i + 1) / 32)
+        }
+    }()
+    /// The same lift as the bars, spread smoothly across the 32 bands.
+    public static let wideTilt: [Double] = (0..<32).map { 14 * pow(Double($0) / 31, 1.6) }
+
     /// Quieter than this shows as an empty bar.
     static let floorDecibels = -70.0
     /// Loudness from the floor to full scale, in decibels.
@@ -74,7 +87,14 @@ final class SpectrumMeter {
         bandRanges: [ClosedRange<Double>] = FFTProcessor.barBands,
         tilt: [Double] = FFTProcessor.barTilt
     ) -> [Double] {
-        guard samples.count >= size, sampleRate > 0 else { return Array(repeating: 0, count: bandRanges.count) }
+        guard analyze(samples) else { return Array(repeating: 0, count: bandRanges.count) }
+        return levels(sampleRate: sampleRate, bandRanges: bandRanges, tilt: tilt)
+    }
+
+    /// Runs the FFT on the last `size` samples; read the result with `levels` and `chroma`.
+    @discardableResult
+    func analyze(_ samples: [Float]) -> Bool {
+        guard samples.count >= size else { return false }
         let n = size
         let halfN = n / 2
         samples.withUnsafeBufferPointer { buffer in
@@ -90,7 +110,14 @@ final class SpectrumMeter {
                 vDSP_zvmags(&split, 1, &magnitudes, 1, vDSP_Length(halfN))
             }
         }
+        return true
+    }
 
+    /// Each band's level from the last `analyze`, 0 to 1.
+    func levels(sampleRate: Double, bandRanges: [ClosedRange<Double>], tilt: [Double]) -> [Double] {
+        guard sampleRate > 0 else { return Array(repeating: 0, count: bandRanges.count) }
+        let n = size
+        let halfN = n / 2
         // The real FFT comes back doubled and summed over n samples: this makes a full-scale
         // sine about 0 dB.
         let scale = 1 / Double(n)
@@ -105,6 +132,21 @@ final class SpectrumMeter {
             let decibels = 20 * log10(max(amplitude, 1e-9)) + (tilt.indices.contains(index) ? tilt[index] : 0)
             return min(max((decibels - FFTProcessor.floorDecibels) / FFTProcessor.rangeDecibels, 0), 1)
         }
+    }
+
+    /// How much of each of the twelve notes (C to B) the last `analyze` heard, from about C2 to
+    /// C7, for guessing the key.
+    func chroma(sampleRate: Double) -> [Double] {
+        var chroma = [Double](repeating: 0, count: 12)
+        let binWidth = sampleRate / Double(size)
+        guard binWidth > 0 else { return chroma }
+        let first = max(1, Int(65 / binWidth)), last = min(size / 2 - 1, Int(2100 / binWidth))
+        guard first <= last else { return chroma }
+        for bin in first...last {
+            let note = Int((69 + 12 * log2(Double(bin) * binWidth / 440)).rounded())
+            chroma[((note % 12) + 12) % 12] += Double(magnitudes[bin]).squareRoot()
+        }
+        return chroma
     }
 }
 

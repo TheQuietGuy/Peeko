@@ -19,6 +19,9 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
     case aiUsage
     case arcade
     case prompter
+    case studio
+    case visualizer
+    case voiceMemo
 
     public var id: String { rawValue }
 
@@ -42,6 +45,9 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .aiUsage: "AI Agent Usage"
         case .arcade: "Neon Runner"
         case .prompter: "Teleprompter"
+        case .studio: "Studio"
+        case .visualizer: "Visualizer"
+        case .voiceMemo: "Voice Memo"
         }
     }
 
@@ -57,6 +63,8 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .colors: "Colours"
         case .arcade: "Arcade"
         case .prompter: "Prompter"
+        case .visualizer: "Visuals"
+        case .voiceMemo: "Memo"
         default: title
         }
     }
@@ -84,6 +92,8 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .aiUsage: .aiUsage
         case .arcade: .arcade
         case .prompter: .prompter
+        case .studio: .studio
+        case .visualizer: .visualizer
         }
     }
 
@@ -107,6 +117,9 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .aiUsage: "sparkles"
         case .arcade: "gamecontroller.fill"
         case .prompter: "text.alignleft"
+        case .studio: "pianokeys"
+        case .visualizer: "waveform"
+        case .voiceMemo: "mic.fill"
         }
     }
 
@@ -131,6 +144,10 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .aiUsage: "U"
         case .arcade: "Q"
         case .prompter: "V"
+        // Every letter clear of window managers is taken; digits are free.
+        case .studio: "1"
+        case .visualizer: "2"
+        case .voiceMemo: "3"
         }
     }
 

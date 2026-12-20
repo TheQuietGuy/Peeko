@@ -53,8 +53,8 @@ public enum IslandAlert: Equatable, Sendable {
     case welcome
     /// Volume or brightness changed. `value` is 0…1.
     case level(LevelKind, value: Double, muted: Bool)
-    /// A calendar event is about to start.
-    case upcomingEvent(title: String, minutes: Int)
+    /// A calendar event is about to start. `join` is its video call link, when it has one.
+    case upcomingEvent(title: String, minutes: Int, join: URL? = nil)
     /// A shortcut run from the notch finished.
     case shortcut(name: String, succeeded: Bool)
     /// A file finished downloading into Downloads.
@@ -65,6 +65,8 @@ public enum IslandAlert: Equatable, Sendable {
     case agentRequest(AgentRequest)
     /// A coding assistant finished its work.
     case agentFinished(agent: String, project: String)
+    /// You're back after a break: what you were doing, one click from carrying on.
+    case pickUp(PickUpSpot)
 
     /// What VoiceOver says when the alert appears; nil for volume and brightness, which the
     /// system already speaks.
@@ -76,12 +78,13 @@ public enum IslandAlert: Equatable, Sendable {
         case .timerFinished: String(localized: "Timer finished")
         case .welcome: nil
         case .level: nil
-        case .upcomingEvent(let title, let minutes): String(localized: "\(title) starts in \(minutes) minutes")
+        case .upcomingEvent(let title, let minutes, _): String(localized: "\(title) starts in \(minutes) minutes")
         case .shortcut(let name, let succeeded): succeeded ? String(localized: "\(name) done") : String(localized: "\(name) failed")
         case .download(let url): String(localized: "Downloaded \(url.lastPathComponent)")
         case .updateAvailable(let version): String(localized: "Version \(version) is available")
         case .agentRequest(let request): String(localized: "Permission request: \(request.title)")
         case .agentFinished(let agent, let project): String(localized: "\(agent) finished in \(project)")
+        case .pickUp(let spot): String(localized: "You were in \(spot.app). Click to carry on.")
         }
     }
 
@@ -103,6 +106,7 @@ public enum IslandAlert: Equatable, Sendable {
         case update
         case agent
         case agentFinished
+        case pickUp
     }
 
     public var kind: Kind {
@@ -118,6 +122,7 @@ public enum IslandAlert: Equatable, Sendable {
         case .updateAvailable: .update
         case .agentRequest: .agent
         case .agentFinished: .agentFinished
+        case .pickUp: .pickUp
         }
     }
 
@@ -138,6 +143,7 @@ public enum IslandAlert: Equatable, Sendable {
         // The request answers itself (back to the assistant's own prompt) a little earlier.
         case .agentRequest: 125
         case .agentFinished: 4
+        case .pickUp: 8
         }
     }
 
@@ -187,6 +193,10 @@ public enum HomeTab: String, CaseIterable, Sendable, Codable, Hashable {
     case arcade
     /// Your Notes, large and scrolling, to read from on a call.
     case prompter
+    /// A synth to play, a drum machine, a tuner and a metronome.
+    case studio
+    /// What your Mac is playing, drawn large, in a style you pick.
+    case visualizer
     /// The grid of everything the notch can do. Its Edit button picks the shortcuts beside Home.
     case launcher
 

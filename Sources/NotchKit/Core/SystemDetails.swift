@@ -24,23 +24,46 @@ public struct SystemDetails: Equatable, Sendable {
     public var thermal: Int = 0
     public var uptime: TimeInterval = 0
     public var localAddress: String?
-    /// Busiest apps, most first.
+    /// Busiest apps, most first: CPU (cores), power (watts), memory (bytes) and disk writes (bytes a second).
     public var topProcesses: [ProcessLoad] = []
+    public var topByPower: [ProcessLoad] = []
+    public var topByMemory: [ProcessLoad] = []
+    public var topByWrites: [ProcessLoad] = []
 
     public init() {}
 }
 
-/// One app's CPU use, as Activity Monitor shows it: 100% is one full core.
+/// One app's share of something: CPU in cores (1 is one full core, as Activity Monitor shows it),
+/// power in watts, memory in bytes or disk writes in bytes a second, depending on the list.
 public struct ProcessLoad: Equatable, Sendable, Identifiable {
     public var pid: Int32
     public var name: String
-    public var cpu: Double
+    public var value: Double
     public var id: Int32 { pid }
 
-    public init(pid: Int32, name: String, cpu: Double) {
+    public init(pid: Int32, name: String, value: Double) {
         self.pid = pid
         self.name = name
+        self.value = value
+    }
+}
+
+/// One process's running totals, from a single `proc_pid_rusage` call.
+public struct ProcessCounters: Equatable, Sendable {
+    /// CPU time, nanoseconds.
+    public var cpu: UInt64
+    /// Energy, nanojoules (Apple silicon; zero where the Mac doesn't count it).
+    public var energy: UInt64
+    /// Bytes written to disk.
+    public var written: UInt64
+    /// Memory in use now, bytes (what Activity Monitor calls Memory).
+    public var footprint: UInt64
+
+    public init(cpu: UInt64, energy: UInt64 = 0, written: UInt64 = 0, footprint: UInt64 = 0) {
         self.cpu = cpu
+        self.energy = energy
+        self.written = written
+        self.footprint = footprint
     }
 }
 
@@ -60,6 +83,11 @@ public struct BatteryInfo: Equatable, Sendable {
     public var watts: Double?
     /// The charger's rating, when one is connected.
     public var adapterWatts: Int?
+    /// What the whole Mac is using right now, and what's coming in from the charger, in watts.
+    public var systemWatts: Double?
+    public var wattsIn: Double?
+    /// macOS says the battery is full.
+    public var fullyCharged = false
 
     public init(level: Int, isCharging: Bool, onPower: Bool, minutesRemaining: Int? = nil, cycleCount: Int? = nil,
                 health: Double? = nil, temperature: Double? = nil, watts: Double? = nil, adapterWatts: Int? = nil) {
@@ -95,9 +123,16 @@ public struct BatteryInfo: Equatable, Sendable {
             watts = Double(millivolts) * Double(signed) / 1_000_000
         }
         let adapter = (properties["AdapterDetails"] as? [String: Any]).flatMap { ($0["Watts"] as? NSNumber)?.intValue }
-        return BatteryInfo(level: level, isCharging: isCharging, onPower: onPower, minutesRemaining: remaining,
-                           cycleCount: int("CycleCount"), health: health, temperature: temperature, watts: watts,
-                           adapterWatts: onPower ? adapter : nil)
+        var info = BatteryInfo(level: level, isCharging: isCharging, onPower: onPower, minutesRemaining: remaining,
+                               cycleCount: int("CycleCount"), health: health, temperature: temperature, watts: watts,
+                               adapterWatts: onPower ? adapter : nil)
+        // Apple silicon's power meter, in milliwatts: the Mac's draw and what the charger delivers.
+        let telemetry = properties["PowerTelemetryData"] as? [String: Any] ?? [:]
+        func milliwatts(_ key: String) -> Double? { (telemetry[key] as? NSNumber).map { $0.doubleValue / 1000 } }
+        info.systemWatts = milliwatts("SystemLoad").flatMap { $0 > 0 ? $0 : nil }
+        info.wattsIn = onPower ? milliwatts("SystemPowerIn") : nil
+        info.fullyCharged = (properties["FullyCharged"] as? Bool) ?? false
+        return info
     }
 }
 
@@ -108,19 +143,30 @@ extension StatsMath {
         return value.map { min(1, max(0, $0.doubleValue / 100)) }
     }
 
-    /// CPU per process from two readings of cumulative CPU time (nanoseconds), busiest first.
+    /// The rate per process from two readings of a running total, busiest first. With the default
+    /// `unit` that's CPU nanoseconds to cores, or energy nanojoules to watts; pass 1 for bytes a second.
     /// Processes that only appear in one reading are skipped; a counter that went backwards
-    /// (a reused pid) reads as idle.
+    /// (a reused pid) reads as idle, and so does anything under `minimum`.
     public static func topProcesses(old: [Int32: UInt64], new: [Int32: UInt64], names: [Int32: String],
-                                    seconds: TimeInterval, limit: Int = 4) -> [ProcessLoad] {
+                                    seconds: TimeInterval, limit: Int = 4, unit: Double = 1_000_000_000,
+                                    minimum: Double = 0.005) -> [ProcessLoad] {
         guard seconds > 0 else { return [] }
-        let loads = new.compactMap { pid, time -> ProcessLoad? in
-            guard let before = old[pid], time > before else { return nil }
-            let cpu = Double(time - before) / 1_000_000_000 / seconds
-            guard cpu >= 0.005 else { return nil }
-            return ProcessLoad(pid: pid, name: names[pid] ?? "pid \(pid)", cpu: cpu)
+        let loads = new.compactMap { pid, total -> ProcessLoad? in
+            guard let before = old[pid], total > before else { return nil }
+            let rate = Double(total - before) / unit / seconds
+            guard rate >= minimum else { return nil }
+            return ProcessLoad(pid: pid, name: names[pid] ?? "pid \(pid)", value: rate)
         }
-        return Array(loads.sorted { $0.cpu == $1.cpu ? $0.pid < $1.pid : $0.cpu > $1.cpu }.prefix(limit))
+        return sorted(loads, limit: limit)
+    }
+
+    /// The biggest current values (memory), most first.
+    public static func largest(_ values: [Int32: UInt64], limit: Int) -> [ProcessLoad] {
+        sorted(values.map { ProcessLoad(pid: $0.key, name: "pid \($0.key)", value: Double($0.value)) }, limit: limit)
+    }
+
+    private static func sorted(_ loads: [ProcessLoad], limit: Int) -> [ProcessLoad] {
+        Array(loads.sorted { $0.value == $1.value ? $0.pid < $1.pid : $0.value > $1.value }.prefix(limit))
     }
 
     /// Folds helper processes into their app ("Claude Helper (Renderer)" counts as "Claude"),
@@ -130,13 +176,13 @@ extension StatsMath {
         for load in loads {
             let name = load.name.range(of: " Helper").map { String(load.name[..<$0.lowerBound]) } ?? load.name
             if var app = apps[name] {
-                app.cpu += load.cpu
+                app.value += load.value
                 apps[name] = app
             } else {
-                apps[name] = ProcessLoad(pid: load.pid, name: name, cpu: load.cpu)
+                apps[name] = ProcessLoad(pid: load.pid, name: name, value: load.value)
             }
         }
-        return Array(apps.values.sorted { $0.cpu == $1.cpu ? $0.pid < $1.pid : $0.cpu > $1.cpu }.prefix(limit))
+        return sorted(Array(apps.values), limit: limit)
     }
 
     /// "3d 4h", "5h 12m", "18m".

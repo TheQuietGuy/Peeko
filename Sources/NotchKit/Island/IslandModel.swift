@@ -20,6 +20,8 @@ public final class IslandModel {
     public let clipboard: ClipboardMonitor
     public let lyrics = LyricsService()
     public let listenBrainz = ListenBrainz()
+    let pickUp = PickUpService()
+    @ObservationIgnored private var pickUpSawCall = false
     public let notes: NotesStore
     public let stopwatch: StopwatchService
     public let keepAwake = KeepAwakeService()
@@ -42,9 +44,32 @@ public final class IslandModel {
     public let audioOutput = AudioOutputService()
     /// Levels for the music bars, while Live music bars is on and something plays.
     public let spectrum = AudioSpectrumAnalyzer()
+    /// The Visualizer page's 32 bands, from the same measurement.
+    public let wideSpectrum = AudioSpectrumAnalyzer(barCount: FFTProcessor.wideBands.count)
+    /// Goes up by one on every beat heard; the notch bumps when it changes.
+    public private(set) var beatCount = 0
+    /// The tempo and key of what's playing, once they're clear.
+    public private(set) var songBPM: Int?
+    public private(set) var songKey: (key: MusicKey, confidence: Double)?
+    @ObservationIgnored private var beats = BeatDetector()
+    @ObservationIgnored private var keyGuess = KeyDetector()
+    /// The studio's sound, the tuner's ear and the voice memo recorder.
+    public let studio = StudioEngine()
+    public let tuner = TunerListener()
+    public let memo = VoiceMemoRecorder()
+    /// Which of the studio's four tools is showing.
+    public var studioMode: StudioMode = .synth
+    /// The synth follows the key of the song playing ("Jam along").
+    public var jamAlong = false { didSet { syncJamAlong() } }
+    /// Generative ambient music from the synth, a slow pentatonic drift.
+    public private(set) var isDreaming = false
+    @ObservationIgnored private var dreamTask: Task<Void, Never>?
+    @ObservationIgnored private var heardSong: String?
     /// A text field in the open nook has the keyboard (Notes or a new to-do in the elongated
     /// layout). The notch stays open while you type, even if the pointer wanders off.
     public var isTypingInNook = false
+    /// What you're about to do, typed in the Stopwatch panel before Start.
+    public var anchorDraft = ""
     /// Clipboard's search field is open, so the notch takes the keyboard for it.
     public var isSearchingClipboard = false { didSet { syncEscape() } }
     /// The grid is picking the shortcuts beside Home (started by holding a tile). Ends when
@@ -185,7 +210,7 @@ public final class IslandModel {
         calendar.onReminder = { [weak self] event in
             guard let self, self.settings.calendarEnabled else { return }
             let minutes = max(0, Int((event.start.timeIntervalSinceNow / 60).rounded()))
-            self.receive(.upcomingEvent(title: event.title, minutes: minutes))
+            self.receive(.upcomingEvent(title: event.title, minutes: minutes, join: event.joinURL))
         }
         shortcuts.onFinish = { [weak self] name, succeeded in
             self?.receive(.shortcut(name: name, succeeded: succeeded))
@@ -229,12 +254,13 @@ public final class IslandModel {
         observeSettings()
         observeLyrics()
         observeScrobbles()
+        observePickUp()
         observeFocusSound()
         // Set once, before the tap ever starts: its audio queue reads it.
-        audioTap.onLevels = { [weak self] levels in
+        audioTap.onLevels = { [weak self] frame in
             Task { @MainActor [weak self] in
                 guard let self, self.audioTap.isRunning else { return }
-                self.spectrum.update(levels: levels)
+                self.hear(frame)
             }
         }
         observeMusicBars()
@@ -532,7 +558,8 @@ public final class IslandModel {
             hasShortcuts: !favoriteShortcuts.isEmpty,
             hasMediaSwitcher: !nowPlaying.otherSources.isEmpty,
             hasLyrics: showsLyrics,
-            hasClipboardSearch: isSearchingClipboard
+            hasClipboardSearch: isSearchingClipboard,
+            hasAnchor: stopwatch.label != nil
         )
     }
 
@@ -579,7 +606,8 @@ public final class IslandModel {
             case .files: settings.trayEnabled
             case .scratchpad: settings.notesEnabled
             case .mirror: settings.mirrorEnabled
-            case .keepAwake, .stats, .weather, .colors, .countdowns, .arcade, .prompter: true
+            case .keepAwake, .stats, .weather, .colors, .countdowns, .arcade, .prompter, .studio, .voiceMemo: true
+            case .visualizer: settings.nowPlayingEnabled
             case .aiUsage: settings.aiUsageEnabled
             }
         }
@@ -594,6 +622,7 @@ public final class IslandModel {
         case .keepAwake: keepAwake.isOn
         case .stats: settings.statsEnabled
         case .aiUsage: settings.aiUsageLive
+        case .voiceMemo: memo.isRecording
         default: false
         }
     }
@@ -648,6 +677,9 @@ public final class IslandModel {
         case .countdowns: showTab(.countdowns)
         case .arcade: showTab(.arcade)
         case .prompter: showTab(.prompter)
+        case .studio: showTab(.studio)
+        case .visualizer: showTab(.visualizer)
+        case .voiceMemo: toggleVoiceMemo()
         case .aiUsage:
             // A switch like Stats: the limit left beside the camera, and the checks behind it.
             settings.aiUsageInNotch.toggle()
@@ -844,6 +876,21 @@ public final class IslandModel {
         case .alert(.download(let url)):
             NSWorkspace.shared.activateFileViewerSelecting([url])
             dismissAlert()
+        case .alert(.pickUp(let spot)):
+            PickUpService.resume(spot)
+            dismissAlert()
+        // Alerts lead somewhere: the meeting, or the power details behind a battery alert.
+        case .alert(.upcomingEvent(_, _, let join)):
+            dismissAlert()
+            if let join { NSWorkspace.shared.open(join) } else { expand(.nook(.calendar)) }
+        case .alert(.lowBattery):
+            // Low on battery: see what's draining it.
+            UserDefaults.standard.set("power", forKey: "stats.topBy")  // the card's @AppStorage
+            dismissAlert()
+            expand(.nook(.stats))
+        case .alert(.charging):
+            dismissAlert()
+            expand(.nook(.stats))
         case .alert(.agentRequest):
             // Needs an answer from its buttons; a stray click mustn't count as one.
             break
@@ -1009,6 +1056,7 @@ public final class IslandModel {
         // The bridge's list follows the settings.
         case .agentRequest(let request): agents.enabledKinds.contains(request.kind)
         case .agentFinished: settings.agentFinishedAlerts
+        case .pickUp: settings.pickUpEnabled
         }
     }
 
@@ -1128,8 +1176,9 @@ public final class IslandModel {
         case .timer: startTimer(TimeInterval(timerPanelMinutes * 60))
         case .focus: startSession(.focus, minutes: focusPanelMinutes)
         case .stopwatch:
-            stopwatch.reset()
-            stopwatch.start()
+            stopwatch.begin(label: anchorDraft)
+            anchorDraft = ""
+            isTypingInNook = false
             collapse()
         }
     }
@@ -1263,7 +1312,35 @@ public final class IslandModel {
         return added
     }
 
+    /// Which way the last page change went along the strip: 1 right, -1 left, 0 neither.
+    /// The page slides in from that side, so the strip reads as a row of places.
+    public private(set) var tabStep = 0
+
+    /// A page's place along the strip: Home, then the shortcuts beside it, then anything else,
+    /// then the grid (its button is on the far right).
+    func stripPosition(_ tab: HomeTab) -> Int {
+        if tab == .home { return 0 }
+        if tab == .launcher { return featureShortcuts.count + 2 }
+        let item = LauncherItem.forTab(tab, stopwatch: timerPanelMode == .stopwatch)
+        return item.flatMap { featureShortcuts.firstIndex(of: $0) }.map { $0 + 1 } ?? featureShortcuts.count + 1
+    }
+
+    /// A sideways swipe on an open page moves to the next one along the strip, as on iPhone's
+    /// Home Screen. Keep Awake is a switch, not a page, so it's passed over.
+    public func swipeTab(forward: Bool) {
+        guard let tab = presentation.homeTab else { return }
+        let pages: [LauncherItem?] = [nil] + featureShortcuts
+        let here = stripPosition(tab)
+        let stops = pages.indices.filter { pages[$0] != .keepAwake }
+        guard let next = forward ? stops.first(where: { $0 > here }) : stops.last(where: { $0 < here }) else { return }
+        Haptics.perform(enabled: settings.hapticsEnabled)
+        if let item = pages[next] { open(item) } else { showTab(.home) }
+    }
+
     public func showTab(_ tab: HomeTab) {
+        if let current = presentation.homeTab {
+            tabStep = (stripPosition(tab) - stripPosition(current)).signum()
+        }
         if tab == .home || tab == .calendar { calendar.refreshAccess() }
         if tab == .reminders { reminders.refreshAccess() }
         if tab == .tray { tray.pruneMissing() }
@@ -1368,6 +1445,24 @@ public final class IslandModel {
     }
 
     /// Tells ListenBrainz about each song, when it's connected.
+    /// Pick up where you left off: on while it's switched on, and calls count as a break.
+    private func observePickUp() {
+        if settings.pickUpEnabled { pickUp.start() } else { pickUp.stop() }
+        pickUp.intent = { [weak self] in self?.stopwatch.label }
+        // Real calls only: dictating or recording a memo also uses the microphone.
+        let call = calls.session.flatMap { $0.isCall ? $0 : nil }
+        if (call != nil) != pickUpSawCall {
+            pickUpSawCall = call != nil
+            pickUp.callChanged(active: pickUpSawCall, app: call?.bundleIdentifier)
+        }
+        withObservationTracking {
+            _ = settings.pickUpEnabled
+            _ = calls.session
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.observePickUp() }
+        }
+    }
+
     private func observeScrobbles() {
         listenBrainz.update(settings.nowPlayingEnabled ? nowPlaying.info : nil)
         withObservationTracking {
@@ -1381,6 +1476,11 @@ public final class IslandModel {
     /// Looks up lyrics whenever the song changes (or lyrics are switched on or off).
     private func observeLyrics() {
         let info = nowPlaying.info
+        let song = info.map { "\($0.title)|\($0.artist)" }
+        if song != heardSong {
+            heardSong = song
+            songChanged()
+        }
         lyrics.update(for: info, enabled: settings.nowPlayingEnabled && settings.lyricsEnabled, spotify: settings.spotifyLyrics, netease: settings.neteaseLyrics)
         withObservationTracking {
             _ = nowPlaying.info?.bundleIdentifier
@@ -1417,6 +1517,7 @@ public final class IslandModel {
             _ = isHiddenForFullScreen
             _ = displaysAsleep
             _ = presentation.showsMusic
+            _ = listensForPage
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.observeMusicBars() }
         }
@@ -1428,7 +1529,7 @@ public final class IslandModel {
     private func syncMusicBars() {
         let audible = settings.nowPlayingEnabled && settings.liveMusicBars && nowPlaying.info?.isPlaying == true
             && !isHiddenForFullScreen && !displaysAsleep
-        let listens = audible && presentation.showsMusic
+        let listens = audible && (presentation.showsMusic || listensForPage)
         if listens, audioTap.isRunning, audioTap.outputDevice != AudioHW.defaultOutputDevice() {
             // Switched to AirPods or speakers: listen through the new output.
             audioTap.stop()
@@ -1445,7 +1546,7 @@ public final class IslandModel {
                 try? await Task.sleep(for: .seconds(5))
                 guard !Task.isCancelled, let self else { return }
                 self.barsStopTask = nil
-                if !self.presentation.showsMusic { self.stopMusicBars() }
+                if !self.presentation.showsMusic, !self.listensForPage { self.stopMusicBars() }
             }
         }
     }
@@ -1455,7 +1556,101 @@ public final class IslandModel {
         barsStopTask = nil
         audioTap.stop()
         spectrum.reset()
+        wideSpectrum.reset()
+        beats.reset()
+        songBPM = nil
     }
+
+    /// The Visualizer page, and the studio while it jams along, need the music heard.
+    var listensForPage: Bool {
+        presentation == .nook(.visualizer) || (presentation == .nook(.studio) && jamAlong)
+    }
+
+    /// One measurement of what's playing: bars, the Visualizer, beats, tempo and key.
+    func hear(_ frame: SystemAudioTap.Frame, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        spectrum.update(levels: frame.bars)
+        wideSpectrum.update(levels: frame.wide)
+        guard spectrum.isCapturing else { return }
+        if beats.feed(frame.bars, at: time) { beatCount &+= 1 }
+        if songBPM != beats.bpm { songBPM = beats.bpm }
+        keyGuess.feed(frame.chroma)
+        let guess = keyGuess.estimate
+        if guess?.key != songKey?.key { songKey = guess }
+        if jamAlong, let key = guess?.key, studio.settings.scaleLock != key { studio.settings.scaleLock = key }
+    }
+
+    /// A new song starts the key guess over.
+    func songChanged() {
+        keyGuess.reset()
+        songKey = nil
+        beats.reset()
+        songBPM = nil
+    }
+
+    private func syncJamAlong() {
+        if jamAlong {
+            if let key = songKey?.key { studio.settings.scaleLock = key }
+        } else {
+            studio.settings.scaleLock = nil
+        }
+    }
+
+    /// Stops the studio's sound (after the last notes ring out) and the ambient music.
+    public func stopStudio() {
+        if isDreaming { toggleDream() }
+        if studio.isRunning { studio.stopSoon() }
+    }
+
+    /// One press starts a voice memo, the next saves it and puts it in the tray.
+    public func toggleVoiceMemo() {
+        if memo.isRecording {
+            if let url = memo.stop() { addToTray([url]) }
+            return
+        }
+        Task { @MainActor in
+            await memo.start()
+            if memo.isRecording {
+                Haptics.perform(enabled: settings.hapticsEnabled)
+            } else {
+                // No microphone access: System Settings is where it's given.
+                NSSound.beep()
+                if memo.denied, let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+        }
+    }
+
+    /// Starts or stops the generative ambient music: soft notes from the pentatonic scale of the
+    /// song's key (or C major), drifting in and out every second or two, forever different.
+    public func toggleDream() {
+        if isDreaming {
+            dreamTask?.cancel()
+            dreamTask = nil
+            isDreaming = false
+            studio.releaseAll()
+            return
+        }
+        isDreaming = true
+        studio.settings.patch = SynthPreset.dream.patch
+        studio.space = 0.8
+        dreamTask = Task { @MainActor [weak self] in
+            var random = SystemRandomNumberGenerator()
+            while !Task.isCancelled, let self {
+                let key = self.studio.settings.scaleLock ?? self.songKey?.key ?? MusicKey(root: 0, minor: false)
+                let step = key.pentatonic.randomElement(using: &random) ?? 0
+                let note = 48 + key.root + step + 12 * Int.random(in: 0...2, using: &random)
+                self.studio.noteOn(note)
+                let hold = Double.random(in: 0.8...2.4, using: &random)
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .seconds(hold))
+                    self?.studio.noteOff(note)
+                }
+                try? await Task.sleep(for: .seconds(Double.random(in: 0.6...1.8, using: &random)))
+            }
+        }
+    }
+
 
     private func observeSettings() {
         withObservationTracking {

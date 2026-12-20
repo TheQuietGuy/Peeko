@@ -10,9 +10,16 @@ import os
 final class SystemAudioTap: @unchecked Sendable {
     /// The start of the UID of the private device the tap makes.
     static let devicePrefix = "DynamicLedge.bars."
-    /// Called on a background queue with a level from 0 to 1 per music bar. Set it once, before
-    /// the first `start()`.
-    var onLevels: (@Sendable ([Double]) -> Void)?
+    /// One measurement: the music bars, the Visualizer's 32 bands and the twelve notes heard.
+    struct Frame: Sendable {
+        var bars: [Double]
+        var wide: [Double]
+        var chroma: [Double]
+    }
+
+    /// Called on a background queue about 30 times a second. Set it once, before the first
+    /// `start()`.
+    var onLevels: (@Sendable (Frame) -> Void)?
 
     private let queue = DispatchQueue(label: "DynamicLedge.audio-tap", qos: .userInteractive)
     private let log = Logger(subsystem: Log.subsystem, category: "audio-tap")
@@ -44,7 +51,9 @@ final class SystemAudioTap: @unchecked Sendable {
         guard procID == nil else { return true }
         guard #available(macOS 14.2, *),
               let outputUID = AudioHW.string(output, AudioHW.address(kAudioDevicePropertyDeviceUID)) else { return false }
-        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
+        // Peeko's own sound (the synth) is left out, so the bars and key guess hear only other
+        // apps. macOS only knows Peeko as an audio process once it has played something.
+        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: Self.ownProcess().map { [$0] } ?? [])
         description.uuid = UUID()
         description.isPrivate = true
         description.muteBehavior = .unmuted
@@ -149,8 +158,23 @@ final class SystemAudioTap: @unchecked Sendable {
         let now = DispatchTime.now().uptimeNanoseconds
         guard samples.count >= Self.windowSize, now - lastLevels >= Self.interval else { return }
         lastLevels = now
-        let levels = meter?.bands(samples, sampleRate: sampleRate) ?? []
-        onLevels?(levels)
+        guard let meter, meter.analyze(samples) else { return }
+        onLevels?(Frame(
+            bars: meter.levels(sampleRate: sampleRate, bandRanges: FFTProcessor.barBands, tilt: FFTProcessor.barTilt),
+            wide: meter.levels(sampleRate: sampleRate, bandRanges: FFTProcessor.wideBands, tilt: FFTProcessor.wideTilt),
+            chroma: meter.chroma(sampleRate: sampleRate)
+        ))
+    }
+
+    /// This app as a Core Audio process object, if it has one yet.
+    private static func ownProcess() -> AudioObjectID? {
+        var pid = ProcessInfo.processInfo.processIdentifier
+        var object = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        var address = AudioHW.address(kAudioHardwarePropertyTranslatePIDToProcessObject)
+        let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
+                                                UInt32(MemoryLayout<pid_t>.size), &pid, &size, &object)
+        return status == noErr && object != kAudioObjectUnknown ? object : nil
     }
 
     private static func format(of tap: AudioObjectID) -> AudioStreamBasicDescription? {

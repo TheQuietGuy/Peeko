@@ -110,12 +110,23 @@ public final class TrayStore {
         }
     }
 
-    /// Saves a copy of an image in another format beside the original (or in Downloads), and adds
-    /// the copy to the tray. The original is never changed. Large images convert off the main thread.
+    /// Saves a copy in another format beside the original (or in Downloads), and adds the copy
+    /// to the tray. The original is never changed. Pictures, sound and video convert off the main
+    /// thread; documents on it, since AppKit reads HTML with WebKit.
     public func convert(_ item: Item, to format: FileExportFormat) {
         let source = item.url
-        run("Couldn't save the \(format.displayName) copy.") {
-            try FileConverter.convertImage(at: source, to: format, destinationFolder: TrayActions.outputFolder(for: source))
+        let failure = "Couldn't save the \(format.displayName) copy."
+        if format.kind == .document {
+            guard !isWorking else { return }
+            do {
+                add([try FileConverter.convert(at: source, to: format, destinationFolder: TrayActions.outputFolder(for: source))])
+            } catch {
+                statusMessage = failure
+            }
+            return
+        }
+        run(failure) {
+            try FileConverter.convert(at: source, to: format, destinationFolder: TrayActions.outputFolder(for: source))
         }
     }
 

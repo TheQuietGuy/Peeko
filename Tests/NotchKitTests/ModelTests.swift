@@ -151,6 +151,17 @@ struct IslandModelTests {
         #expect(model.presentation == .compact(primary: .timer, secondary: nil))
     }
 
+    @Test func alertsLeadSomewhere() {
+        let model = makeModel()
+        model.receive(.charging(level: 50, isCharging: true))
+        model.tapPill()
+        #expect(model.expandTarget == .nook(.stats))
+        model.collapse()
+        model.receive(.upcomingEvent(title: "Design review", minutes: 5))
+        model.tapPill()
+        #expect(model.expandTarget == .nook(.calendar))
+    }
+
     @Test func clickingTheNotchOpensHome() {
         let model = makeModel()
         model.tapPill()

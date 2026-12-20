@@ -6,6 +6,38 @@ Notch until 1.4.0), newest first. The format follows
 [Semantic Versioning](https://semver.org/): new features bump the middle number, fixes bump the
 last one.
 
+## [3.2.0] - 2026-12-12 — Pick up where you left off
+
+### Added
+- Anchor: type what you're doing in the Stopwatch panel (⌃⌥S) and press Return. It stays under the notch with the time while you work, and Pick Up reminds you of it after a break.
+- Pick Up Where You Left Off: back from a lock, sleep or a call of five minutes or more, the notch shows the app and document you were in. Click to carry on. On by default in Activities & Alerts.
+- Stats battery card: where the power goes (in from the charger, used by the Mac, into or out of the battery), why a plugged-in Mac isn't charging (full, holding at a limit, charger too weak), and a Charge Limit button that opens Battery settings.
+- Stats busiest apps: rank by CPU, power (watts per app), memory or disk writes.
+- Stats warns when the disk is 90% full; click to open Storage settings.
+- Studio (⌃⌥1): a synth you play from the keyboard, GarageBand Musical Typing style (A to ' for the notes, Z and X for the octave) or with the mouse or a MIDI keyboard. Four waves, tone, edge, fade in, ring, echo and space, five starting sounds, an arpeggiator, and Dream, ambient music that plays itself.
+- Jam along: the synth listens to the song playing, finds its key and snaps every note into it, so nothing sounds wrong.
+- Studio drums: kick, snare, hat and clap on a 16-step pattern, played on A S D F. Hit a pad while it plays to record it in.
+- Studio tuner (it listens to the microphone only while open and keeps nothing) and metronome, with tap tempo and the playing song's tempo.
+- Visualizer (⌃⌥2): what your Mac is playing in 32 bands, as bars, mirror, wave, radial or LED dots, in the album's colours, with falling peak caps, the song's tempo and key, and a flash on every beat. It can show the Studio's sound instead.
+- Pulse to the beat: the song's colour glows around the notch on every beat Live music bars hears, and fades; the notch itself stays still. Off by default; turn it on in Settings › Now Playing.
+- Voice Memo (⌃⌥3): one press records, the next saves it to Music › Peeko Memos and puts it in the tray.
+- Convert sound, video and documents, not just pictures: MP3, WAV, AIFF, M4A and FLAC to M4A, WAV or AIFF; MOV and MP4 to each other (no re-encoding) or to just their sound; Word, RTF, HTML, text and OpenDocument to each other. A Convert button shows on every file in the tray as you point at it.
+
+### Changed
+- The open notch is a row of places. Swipe sideways with two fingers to move from Home to the shortcuts beside it and back, and each page slides in from the side you're heading to. Pages that scroll sideways themselves (Clipboard, Files, Countdowns) keep their scrolling.
+- Home leads with what matters now: a meeting starting within 15 minutes moves to the front, with a Join button when it has a call link.
+- The launcher's grid has a second page for the new Studio, Visualizer and Voice Memo tiles; names never shrink to fit.
+- Live music bars leave Peeko's own sound out, so the bars and key guess hear only other apps.
+- A redesigned frontend. Every panel now shares one card: the same corners, spacing and fill, with inner shapes that nest. Home is a row of matching cards instead of loose columns split by lines, in both the standard and elongated layouts.
+- Quick actions (timer presets, Focus, Connect, shortcuts) wear a soft wash of their own colour, so Timer reads orange and Calendar red at a glance. Dot Matrix stays grey.
+- The grid shows each feature's ⌃⌥ shortcut only under the pointer, and long names like Stopwatch fit.
+- Countdowns share the row instead of leaving half the panel empty; Clipboard's Search and Clear sit in their own card; the GPU graph fills its tile.
+- Settings: the sidebar is grouped (Peeko, Features) with coloured icons like System Settings, Now Playing and Coding Assistants have their own pages instead of hiding in General, and Settings reopens where you left it.
+- Alerts lead somewhere: a charging or low battery alert opens Stats (low battery shows apps by power), and a meeting alert joins the call or opens your day.
+
+### Fixed
+- Converting a photo keeps which way up it was taken, so a phone picture no longer turns sideways.
+
 ## [3.1.0] - 2026-12-08 — More music sources
 
 ### Added

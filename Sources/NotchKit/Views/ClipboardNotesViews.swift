@@ -14,7 +14,7 @@ struct ClipboardBody: View {
         let history = model.clipboard.history
         if history.entries.isEmpty {
             ZStack {
-                RoundedRectangle(cornerRadius: 16 * s, style: .continuous)
+                NotchStyle.card(s)
                     .strokeBorder(Color.white.opacity(0.2), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
                 VStack(spacing: 6 * s) {
                     Image(systemName: "doc.on.clipboard.fill")
@@ -71,6 +71,10 @@ struct ClipboardBody: View {
                         .disabled(history.pinnedCount == history.entries.count)
                         .opacity(history.pinnedCount == history.entries.count ? 0.4 : 1)
                     }
+                    // A slim toolbar card the height of the clips, so the actions belong to the row.
+                    .padding(.horizontal, 6 * s)
+                    .frame(maxHeight: .infinity)
+                    .panelCard()
                 }
                 // The clips keep their size; the notch grows below them for the search bar.
                 .frame(height: (IslandMetrics.Nook.body - 2) * s)
@@ -222,17 +226,14 @@ private struct ClipboardCard: View {
             .padding(10 * s)
             .frame(width: 150 * s)
             .frame(maxHeight: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 14 * s, style: .continuous)
-                    .fill(Color.white.opacity(isHovering ? 0.13 : 0.07))
-            )
+            .background(NotchStyle.card(s).fill(isHovering ? NotchStyle.cardHover : NotchStyle.cardFill))
             .overlay {
                 if entry.isPinned {
-                    RoundedRectangle(cornerRadius: 14 * s, style: .continuous)
+                    NotchStyle.card(s)
                         .strokeBorder(NotchColor.orange.opacity(0.35), lineWidth: 1)
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 14 * s, style: .continuous))
+            .contentShape(NotchStyle.card(s))
         }
         .buttonStyle(PressableButtonStyle())
         .overlay(alignment: .bottomTrailing) {
@@ -357,7 +358,7 @@ struct NoteCard: View {
         }
         .padding(.top, 6 * s)
         .padding(.horizontal, 4 * s)
-        .background(RoundedRectangle(cornerRadius: 12 * s, style: .continuous).fill(Color.white.opacity(0.08)))
+        .background(NotchStyle.card(s).fill(NotchStyle.cardFill))
     }
 }
 

@@ -263,18 +263,18 @@ struct StatsDetailsTests {
         let new: [Int32: UInt64] = [1: 3_000_000_000, 2: 2_000_000_000, 3: 4_000_000_000, 5: 9_000_000_000, 4: 1_000]
         let top = StatsMath.topProcesses(old: old, new: new, names: [1: "Xcode"], seconds: 2)
         #expect(top.map(\.pid) == [1, 2], "pid 3 went backwards, 5 is new, 4 is idle")
-        #expect(top.first?.cpu == 1.5 && top.first?.name == "Xcode")
+        #expect(top.first?.value == 1.5 && top.first?.name == "Xcode")
         #expect(top.last?.name == "pid 2")
     }
 
     @Test func helpersCountAsTheirApp() {
-        let loads = [ProcessLoad(pid: 9, name: "Claude Helper (Renderer)", cpu: 0.16),
-                     ProcessLoad(pid: 3, name: "Google Chrome", cpu: 0.38),
-                     ProcessLoad(pid: 8, name: "Claude Helper", cpu: 0.14),
-                     ProcessLoad(pid: 7, name: "Claude", cpu: 0.07)]
+        let loads = [ProcessLoad(pid: 9, name: "Claude Helper (Renderer)", value: 0.16),
+                     ProcessLoad(pid: 3, name: "Google Chrome", value: 0.38),
+                     ProcessLoad(pid: 8, name: "Claude Helper", value: 0.14),
+                     ProcessLoad(pid: 7, name: "Claude", value: 0.07)]
         let apps = StatsMath.byApp(loads)
         #expect(apps.map(\.name) == ["Google Chrome", "Claude"])
-        #expect(abs((apps.last?.cpu ?? 0) - 0.37) < 0.0001 && apps.last?.pid == 9)
+        #expect(abs((apps.last?.value ?? 0) - 0.37) < 0.0001 && apps.last?.pid == 9)
     }
 
     @Test func labels() {

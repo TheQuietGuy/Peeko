@@ -5,6 +5,8 @@ import Observation
 @Observable
 public final class StopwatchService {
     public private(set) var stopwatch: Stopwatch?
+    /// What you're doing, when you said: an anchor shown under the notch while the time runs.
+    public private(set) var label: String?
     @ObservationIgnored private let now: () -> Date
 
     public init(now: @escaping () -> Date = Date.init) {
@@ -35,5 +37,14 @@ public final class StopwatchService {
 
     public func reset() {
         stopwatch = nil
+        label = nil
+    }
+
+    /// A fresh stopwatch for one thing. A blank label is just a stopwatch.
+    public func begin(label: String) {
+        reset()
+        let text = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.label = text.isEmpty ? nil : String(text.prefix(80))
+        start()
     }
 }

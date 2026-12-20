@@ -334,6 +334,9 @@ private struct FeatureShortcutBar: View {
         case .aiUsage: selectedTab == .aiUsage
         case .arcade: selectedTab == .arcade
         case .prompter: selectedTab == .prompter
+        case .studio: selectedTab == .studio
+        case .visualizer: selectedTab == .visualizer
+        case .voiceMemo: model.memo.isRecording
         }
     }
 }
@@ -505,9 +508,17 @@ private struct QuickActionLabel: View {
     let width: CGFloat?
     @State private var isHovering = false
     @Environment(\.brutal) private var brutal
+    @Environment(\.glyph) private var glyph
 
     var body: some View {
         if brutal { brutalBody } else { softBody }
+    }
+
+    /// A soft wash of the action's own colour, like iOS's tinted buttons, so Timer reads orange
+    /// and Calendar red at a glance. Dot Matrix stays grey: it's monochrome.
+    private var fill: Color {
+        let level = configuration.isPressed ? 0.3 : (isHovering ? 0.22 : 0.15)
+        return glyph ? Color.white.opacity(level * 0.6) : tint.opacity(level)
     }
 
     private var softBody: some View {
@@ -517,7 +528,7 @@ private struct QuickActionLabel: View {
             .foregroundStyle(tint)
             .padding(.horizontal, 9 * scale)
             .frame(minWidth: width, minHeight: 26 * scale, maxHeight: 26 * scale)
-            .background(Capsule().fill(Color.white.opacity(configuration.isPressed ? 0.2 : (isHovering ? 0.14 : 0.09))))
+            .background(Capsule().fill(fill))
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
             .animation(.spring(duration: 0.2, bounce: 0.3), value: configuration.isPressed)
@@ -572,7 +583,7 @@ struct TrayBody: View {
         let items = model.tray.ordered
         if items.isEmpty {
             ZStack {
-                RoundedRectangle(cornerRadius: 16 * s, style: .continuous)
+                NotchStyle.card(s)
                     .strokeBorder(Color.white.opacity(0.2), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
                 VStack(spacing: 6 * s) {
                     Image(systemName: "tray.and.arrow.down.fill")
@@ -666,7 +677,7 @@ struct TrayItemView: View {
         }
         .padding(.horizontal, 8 * s)
         .padding(.vertical, 8 * s)
-        .background(RoundedRectangle(cornerRadius: 12 * s, style: .continuous).fill(Color.white.opacity(isHovering ? 0.12 : (item.isPinned ? 0.06 : 0))))
+        .background(RoundedRectangle(cornerRadius: NotchStyle.innerRadius * s, style: .continuous).fill(Color.white.opacity(isHovering ? 0.12 : (item.isPinned ? 0.06 : 0))))
         .overlay(alignment: .topLeading) {
             // Pinned items always show the pin; on hover, any item offers it.
             if item.isPinned || isHovering {
@@ -705,6 +716,29 @@ struct TrayItemView: View {
                 .buttonStyle(PressableButtonStyle())
                 .padding([.top, .trailing], 3 * s)
                 .accessibilityLabel(Text("Remove \(item.name)"))
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            // Convert, in plain sight: what this file can become, a click away.
+            let formats = FileConverter.availableExportFormats(for: item.url)
+            if isHovering, !formats.isEmpty {
+                Menu {
+                    ForEach(formats) { format in
+                        Button(format.displayName) { model.tray.convert(item, to: format) }
+                    }
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .notchFont(9 * s, weight: .bold)
+                        .foregroundStyle(.white.opacity(0.9))
+                        .frame(width: 18 * s, height: 18 * s)
+                        .background(Circle().fill(Color.black.opacity(0.75)))
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .padding([.bottom, .trailing], 22 * s)
+                .help("Convert to another format")
+                .accessibilityLabel(Text("Convert \(item.name)"))
             }
         }
         .contentShape(Rectangle())
@@ -751,11 +785,11 @@ struct MirrorBody: View {
     var body: some View {
         HStack(spacing: 16 * s) {
             ZStack {
-                RoundedRectangle(cornerRadius: 16 * s, style: .continuous)
+                NotchStyle.card(s)
                     .fill(Color.white.opacity(0.07))
                 if model.camera.state == .granted && !model.camera.isCameraOff {
                     CameraPreview()
-                        .clipShape(RoundedRectangle(cornerRadius: 16 * s, style: .continuous))
+                        .clipShape(NotchStyle.card(s))
                 } else {
                     Image(systemName: model.camera.isCameraOff ? "camera.slash.fill" : "person.crop.square.fill")
                         .notchFont(28 * s, weight: .medium)

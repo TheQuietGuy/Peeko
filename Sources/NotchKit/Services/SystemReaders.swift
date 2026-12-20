@@ -116,26 +116,28 @@ enum SystemReaders {
         return nil
     }
 
-    /// Cumulative CPU time (nanoseconds) of every process this user can see.
-    static func processTimes() -> [Int32: UInt64] {
+    /// Running totals (CPU time, energy, disk writes) and memory of every process this user can see.
+    static func processCounters() -> [Int32: ProcessCounters] {
         let capacity = Int(proc_listallpids(nil, 0)) + 64
         guard capacity > 64 else { return [:] }
         var pids = [Int32](repeating: 0, count: capacity)
         let filled = Int(proc_listallpids(&pids, Int32(capacity * MemoryLayout<Int32>.size)))
         var timebase = mach_timebase_info_data_t()
         mach_timebase_info(&timebase)
-        var times: [Int32: UInt64] = [:]
+        var counters: [Int32: ProcessCounters] = [:]
         for pid in pids.prefix(max(0, filled)) where pid > 0 {
-            var usage = rusage_info_v2()
+            var usage = rusage_info_v6()
             let ok = withUnsafeMutablePointer(to: &usage) {
-                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V2, $0) }
+                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V6, $0) }
             }
             guard ok == 0 else { continue }
             // These counters are in Mach time units: nanoseconds on Intel, not on Apple silicon.
             let ticks = usage.ri_user_time + usage.ri_system_time
-            times[pid] = ticks * UInt64(timebase.numer) / UInt64(max(1, timebase.denom))
+            counters[pid] = ProcessCounters(cpu: ticks * UInt64(timebase.numer) / UInt64(max(1, timebase.denom)),
+                                            energy: usage.ri_energy_nj, written: usage.ri_diskio_byteswritten,
+                                            footprint: usage.ri_phys_footprint)
         }
-        return times
+        return counters
     }
 
     /// A readable name: the app's own for apps, the process name for everything else.

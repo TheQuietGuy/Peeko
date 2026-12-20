@@ -23,7 +23,7 @@ public final class StatsService {
     @ObservationIgnored private var lastNetwork: (received: UInt64, sent: UInt64, at: Date)?
     @ObservationIgnored private var lastDiskCheck = Date.distantPast
     @ObservationIgnored private var lastCores: [StatsMath.CPUTicks]?
-    @ObservationIgnored private var lastProcesses: (times: [Int32: UInt64], at: Date)?
+    @ObservationIgnored private var lastProcesses: (counters: [Int32: ProcessCounters], at: Date)?
     @ObservationIgnored private var lastAddressCheck = Date.distantPast
     @ObservationIgnored private var lastBatteryCheck = Date.distantPast
     /// Something is showing Stats; the timer runs only while this is true and the screen is on.
@@ -177,22 +177,35 @@ public final class StatsService {
             next.localAddress = SystemReaders.localAddress()
             lastAddressCheck = now
         }
-        let times = SystemReaders.processTimes()
+        let counters = SystemReaders.processCounters()
         if let last = lastProcesses {
-            // More than shown, so an app's helpers can be added up before picking the top four.
-            let top = StatsMath.topProcesses(old: last.times, new: times, names: [:], seconds: now.timeIntervalSince(last.at), limit: 12)
-            next.topProcesses = StatsMath.byApp(top.map { load in
-                var load = load
-                load.name = SystemReaders.processName(load.pid)
-                return load
-            })
+            let seconds = now.timeIntervalSince(last.at)
+            func top(_ value: KeyPath<ProcessCounters, UInt64>, unit: Double = 1_000_000_000, minimum: Double = 0.005) -> [ProcessLoad] {
+                // More than shown, so an app's helpers can be added up before picking the top four.
+                named(StatsMath.topProcesses(old: last.counters.mapValues { $0[keyPath: value] },
+                                             new: counters.mapValues { $0[keyPath: value] },
+                                             names: [:], seconds: seconds, limit: 12, unit: unit, minimum: minimum))
+            }
+            next.topProcesses = top(\.cpu)
+            next.topByPower = top(\.energy, minimum: 0.05)
+            next.topByWrites = top(\.written, unit: 1, minimum: 1024)
+            next.topByMemory = named(StatsMath.largest(counters.mapValues(\.footprint), limit: 12))
         }
-        lastProcesses = (times, now)
+        lastProcesses = (counters, now)
         if lastNetwork != nil {
             networkInHistory = StatsMath.appending(networkIn, to: networkInHistory)
             networkOutHistory = StatsMath.appending(networkOut, to: networkOutHistory)
         }
         if next != details { details = next }
+    }
+
+    /// Real names, with each app's helpers folded into it.
+    private func named(_ loads: [ProcessLoad]) -> [ProcessLoad] {
+        StatsMath.byApp(loads.map { load in
+            var load = load
+            load.name = SystemReaders.processName(load.pid)
+            return load
+        })
     }
 
     // MARK: System calls

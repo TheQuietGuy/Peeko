@@ -185,6 +185,9 @@ struct DemoRender {
                           color: ColorMath.RGB(red: 1, green: 0.6, blue: 0.2)),
         ]
         try await shot("04-home")
+        model.settings.appearance.nookLayout = .elongated
+        try await shot("04-home-elongated")
+        model.settings.appearance.nookLayout = .standard
 
         // Weather.
         let forecast = WeatherAPI.forecast(from: Self.forecastJSON(now: now), city: "London", now: now)
@@ -231,10 +234,34 @@ struct DemoRender {
         try await shot("12-stats")
 
         // 3.0's new panels.
-        model.showTab(.launcher); try await shot("14-launcher")
+        model.showTab(.launcher); try await Task.sleep(for: .seconds(1)); try await shot("14-launcher")
         model.showTab(.arcade); try await shot("15-arcade", theme: .neon)
         model.notes.setText("Hi everyone, thanks for joining. Today: the Neon Fun update, ten new features, and a new look for every theme.")
         model.showTab(.prompter); try await shot("16-prompter", theme: .neon)
+
+        // 3.2's studio and visualizer.
+        model.showTab(.studio)
+        for mode in StudioMode.allCases {
+            model.studioMode = mode
+            try await shot("18-studio-\(mode.rawValue)")
+        }
+        model.studioMode = .synth
+        try await shot("18-studio-synth-neon", theme: .neon)
+        // A made-up song shape: strong bass, a vocal hump, falling highs.
+        let wide: [Double] = (0..<32).map { i in
+            let x = Double(i)
+            let bass: Double = 0.6 * exp(-x / 6)
+            let voice: Double = 0.3 * exp(-(x - 14) * (x - 14) / 18)
+            return 0.25 + bass + voice * (i % 3 == 0 ? 0.6 : 1)
+        }
+        let frame = SystemAudioTap.Frame(bars: Array(wide.prefix(6)), wide: wide.map { min($0, 1) }, chroma: [1, 0.1, 0.6, 0.1, 0.9, 0.5, 0.1, 0.9, 0.1, 0.5, 0.1, 0.4])
+        for i in 0..<30 { model.hear(frame, at: Double(i) / 30) }
+        model.showTab(.visualizer)
+        for style in VisualizerStyle.allCases {
+            UserDefaults.standard.set(style.rawValue, forKey: "visualizer.style")
+            try await shot("19-visualizer-\(style.rawValue)")
+        }
+        UserDefaults.standard.removeObject(forKey: "visualizer.style")
 
         // The same Home in each theme.
         model.showTab(.home)

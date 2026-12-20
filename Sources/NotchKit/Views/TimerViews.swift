@@ -193,7 +193,8 @@ struct TimerPanelBody: View {
                 Spacer(minLength: 8 * s)
                 Button("Start") { model.startFromPanel() }
                     .buttonStyle(StartButtonStyle(scale: s))
-                    .keyboardShortcut(.defaultAction)
+                    // The stopwatch's field starts it on Return itself; both would start it twice.
+                    .keyboardShortcut(mode == .stopwatch ? nil : .defaultAction)
             }
             HStack(alignment: .center, spacing: 16 * s) {
                 switch mode {
@@ -206,7 +207,7 @@ struct TimerPanelBody: View {
                         pick(minutes, current: model.focusPanelMinutes) { model.focusPanelMinutes = $0 }
                     }
                 case .stopwatch:
-                    SlidingRuler(range: 0...60, value: 0, isEnabled: false) { _ in }
+                    AnchorField(model: model)
                 }
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(bigText(mode))
@@ -260,9 +261,10 @@ struct TimerPanelBody: View {
 }
 
 /// The selected mode reads white with an orange underline; the others are grey.
-private struct ModeTab: View {
+struct ModeTab: View {
     var title: LocalizedStringKey
     var isSelected: Bool
+    var tint: Color = NotchColor.orange
     var action: () -> Void
     @Environment(\.notchScale) private var s
 
@@ -275,7 +277,7 @@ private struct ModeTab: View {
                 .frame(height: 28 * s)
                 .overlay(alignment: .bottom) {
                     if isSelected {
-                        Capsule().fill(NotchColor.orange).frame(height: 2.5 * s).padding(.horizontal, 8 * s)
+                        Capsule().fill(tint).frame(height: 2.5 * s).padding(.horizontal, 8 * s)
                     }
                 }
                 .contentShape(Rectangle())
@@ -388,6 +390,39 @@ struct FocusBloom: View {
     }
 }
 
+/// "What are you doing?": one line, then Return. It stays under the notch with the time, so a
+/// glance brings you back to it, and Pick Up reminds you of it after a break.
+private struct AnchorField: View {
+    @Bindable var model: IslandModel
+    @FocusState private var isTyping: Bool
+    @Environment(\.notchScale) private var s
+
+    var body: some View {
+        HStack(spacing: 6 * s) {
+            Image(systemName: "scope")
+                .foregroundStyle(isTyping ? NotchColor.orange : NotchColor.secondaryText)
+            TextField("What are you doing? (optional)", text: $model.anchorDraft)
+                .textFieldStyle(.plain)
+                .foregroundStyle(.white)
+                .focused($isTyping)
+                .onSubmit { model.startFromPanel() }
+                .onKeyPress(.escape) {
+                    model.collapse()
+                    return .handled
+                }
+        }
+        .notchFont(13 * s, weight: .medium)
+        .padding(.horizontal, 10 * s)
+        .frame(maxWidth: .infinity, minHeight: 30 * s)
+        .background(Capsule().fill(Color.white.opacity(isTyping ? 0.12 : 0.07)))
+        // Ready to type the moment it opens, but only text in it holds the notch open.
+        .onChange(of: isTyping) { _, typing in model.isTypingInNook = typing && !model.anchorDraft.isEmpty }
+        .onChange(of: model.anchorDraft) { _, draft in model.isTypingInNook = isTyping && !draft.isEmpty }
+        .onAppear { isTyping = true }
+        .help("Name what you're about to do. It sits under the notch while you work.")
+    }
+}
+
 struct StopwatchExpandedView: View {
     let model: IslandModel
 
@@ -395,7 +430,7 @@ struct StopwatchExpandedView: View {
         let isRunning = model.stopwatch.stopwatch?.isRunning == true
         RunningClock(
             isPaused: !isRunning,
-            label: "Stopwatch",
+            label: model.stopwatch.label.map { "\($0)" } ?? "Stopwatch",
             pauseLabel: isRunning ? "Pause Stopwatch" : "Resume Stopwatch",
             cancelLabel: "Reset Stopwatch",
             togglePause: { model.stopwatch.togglePause() },

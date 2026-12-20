@@ -132,7 +132,7 @@ struct CountdownsPanelBody: View {
     }
 
     private func row(now: Date) -> some View {
-            HStack(spacing: 10 * s) {
+            HStack(spacing: NotchStyle.gap * s) {
                 ForEach(Countdown.ordered(model.picks.countdowns, now: now)) { item in
                     card(item, now: now)
                         .transition(.scale(scale: 0.85).combined(with: .opacity))
@@ -147,7 +147,7 @@ struct CountdownsPanelBody: View {
                     }
                     .foregroundStyle(NotchColor.secondaryText)
                     .frame(width: model.picks.countdowns.isEmpty ? 200 * s : 80 * s, height: 96 * s)
-                    .background(RoundedRectangle(cornerRadius: 14 * s, style: .continuous).strokeBorder(Color.white.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
+                    .background(NotchStyle.card(s).strokeBorder(Color.white.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
                 }
                 .buttonStyle(.plain)
             }
@@ -158,7 +158,7 @@ struct CountdownsPanelBody: View {
     private func card(_ item: Countdown, now: Date) -> some View {
         let label = item.label(from: now)
         let days = item.daysLeft(from: now)
-        let shape = RoundedRectangle(cornerRadius: (brutal ? 8 : 14) * s, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: (brutal ? 8 : NotchStyle.cardRadius) * s, style: .continuous)
         let tint = days < 0 ? NotchColor.secondaryText : days <= 3 ? NotchColor.orange : NotchColor.yellow
         return VStack(alignment: .leading, spacing: 2 * s) {
             HStack(alignment: .firstTextBaseline, spacing: 4 * s) {
@@ -178,8 +178,9 @@ struct CountdownsPanelBody: View {
                 .notchFont(10 * s, weight: .medium)
                 .foregroundStyle(NotchColor.secondaryText)
         }
-        .padding(12 * s)
-        .frame(width: 140 * s, height: 96 * s, alignment: .topLeading)
+        .padding(NotchStyle.cardPadding * s + 2 * s)
+        // Grows to share the row, so two countdowns don't leave half the panel empty.
+        .frame(minWidth: 140 * s, maxWidth: 230 * s, minHeight: 96 * s, maxHeight: 96 * s, alignment: .topLeading)
         .notchCard(shape, brutal: brutal, scale: s)
         .contextMenu {
             Button("Remove", role: .destructive) { model.picks.removeCountdown(item.id) }

@@ -17,16 +17,14 @@ struct ElongatedHomeBody: View {
             HStack(spacing: 0) {
                 ForEach(Array(widgets.enumerated()), id: \.element) { index, widget in
                     if index > 0 {
-                        Rectangle()
-                            .fill(Color.white.opacity(0.1))
-                            .frame(width: 1)
-                            .padding(.vertical, 10 * s)
+                        Color.clear.frame(width: NotchStyle.gap * s)
                     }
+                    // The same card as the standard layout, so Home looks alike either way.
                     view(for: widget)
                         .frame(width: widget.width * s)
                         .frame(maxHeight: .infinity)
-                        .padding(.leading, index == 0 ? 0 : 16 * s)
-                        .padding(.trailing, index == widgets.count - 1 ? 0 : 16 * s)
+                        .padding(NotchStyle.cardPadding * s)
+                        .panelCard()
                         .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
             }
@@ -444,7 +442,7 @@ private struct DayEvents: View {
     }
 }
 
-private struct JoinButtonStyle: ButtonStyle {
+struct JoinButtonStyle: ButtonStyle {
     let scale: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {

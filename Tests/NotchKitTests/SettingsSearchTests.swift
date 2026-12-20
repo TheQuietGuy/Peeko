@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import NotchKit
 
@@ -19,7 +20,7 @@ struct SettingsSearchTests {
 @Suite("Settings navigation")
 struct SettingsNavigationTests {
     @Test func backAndForwardFollowVisitedPages() {
-        let navigation = SettingsNavigation()
+        let navigation = SettingsNavigation(defaults: UserDefaults(suiteName: "test.settings.\(UUID())")!)
         navigation.navigateTo(selection: .general, generalPage: .about)
         navigation.navigateTo(selection: .appearance, generalPage: .overview)
         navigation.goBack()

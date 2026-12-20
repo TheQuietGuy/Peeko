@@ -62,7 +62,7 @@ struct StatsPanelBody: View {
                 BatteryCard(battery: details.battery, accessories: details.accessories)
                 DiskCard(snapshot: snapshot)
                 SystemCard(details: details)
-                TopAppsCard(processes: details.topProcesses)
+                TopAppsCard(details: details)
             }
         }
         .padding(.bottom, 2 * s)
@@ -87,6 +87,18 @@ private struct StatsHeader: View {
             .buttonStyle(PressableButtonStyle())
             .accessibilityAddTraits(on ? .isSelected : [])
             Spacer(minLength: 6 * s)
+            // Like Vitals: say so when the disk is nearly full, before macOS starts complaining.
+            let disk = model.stats.snapshot
+            if disk.diskTotal > 0, disk.disk >= 0.9 {
+                Button {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.settings.Storage") { NSWorkspace.shared.open(url) }
+                } label: {
+                    Label("Disk \(StatsMath.percent(disk.disk)) full", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(NotchColor.red)
+                }
+                .buttonStyle(PressableButtonStyle())
+                .help("Open Storage settings to free up space")
+            }
             Label(StatsMath.thermalLabel(details.thermal), systemImage: details.thermal >= 2 ? "thermometer.high" : "thermometer.medium")
                 .foregroundStyle(details.thermal >= 2 ? NotchColor.red : (details.thermal == 1 ? NotchColor.yellow : NotchColor.secondaryText))
             Label("Up \(StatsMath.duration(details.uptime))", systemImage: "clock")
@@ -157,9 +169,10 @@ private struct GPUCard: View {
     var body: some View {
         StatsCard(title: "GPU", symbol: "square.stack.3d.up") {
             BigValue(text: details.gpu.map(StatsMath.percent) ?? "–", tint: details.gpu.map { StatsMath.level($0).tint } ?? .white)
-            Spacer(minLength: 2 * s)
+            // The graph takes the card's spare height, so the tile isn't mostly empty.
             Sparkline(values: history, tint: NotchColor.blue)
-                .frame(height: 22 * s)
+                .frame(minHeight: 22 * s, maxHeight: .infinity)
+                .padding(.top, 2 * s)
         }
     }
 }
@@ -210,9 +223,19 @@ private struct BatteryCard: View {
         StatsCard(title: "Battery", symbol: battery?.isCharging == true ? "battery.100percent.bolt" : "battery.75percent") {
             if let battery {
                 BigValue(text: "\(battery.level)%", tint: battery.level <= 20 && !battery.onPower ? NotchColor.red : NotchColor.green)
-                Text(BatteryText.state(battery)).detailStyle(s)
+                let reason = BatteryText.reason(battery)
+                Text(reason?.short ?? BatteryText.state(battery)).detailStyle(s)
+                    .help(reason?.detail ?? "")
                 Text(BatteryText.health(battery)).detailStyle(s)
-                Text(BatteryText.power(battery)).detailStyle(s)
+                Text(BatteryText.flow(battery) ?? BatteryText.power(battery)).detailStyle(s)
+                    .help("Where the power goes: in from the charger, used by the Mac, and into or out of the battery.")
+                if battery.onPower {
+                    Button("Charge Limit…") { BatteryText.openSettings() }
+                        .buttonStyle(.plain)
+                        .notchFont(10 * s, weight: .semibold)
+                        .foregroundStyle(NotchColor.blue)
+                        .help("Long stays at 100% age a battery. macOS can stop charging at a limit you choose.")
+                }
             } else {
                 BigValue(text: "–", tint: .white)
                 Text("No battery on this Mac").detailStyle(s)
@@ -241,6 +264,37 @@ enum BatteryText {
         if let health = battery.health { parts.append(String(localized: "Health \(StatsMath.percent(health))")) }
         if let cycles = battery.cycleCount { parts.append(String(localized: "\(cycles) cycles")) }
         return parts.joined(separator: " · ")
+    }
+
+    /// Why the battery is doing what it's doing, when it isn't obvious: plugged in but not charging.
+    static func reason(_ battery: BatteryInfo) -> (short: String, detail: String)? {
+        guard battery.onPower, !battery.isCharging else { return nil }
+        if let watts = battery.watts, watts < -0.5 {
+            let charger = battery.adapterWatts.map { String(localized: "The \($0) W charger") } ?? String(localized: "The charger")
+            return (String(localized: "Charger too weak"),
+                    String(localized: "\(charger) gives less than the Mac is using, so the battery makes up the rest. A stronger charger fixes it."))
+        }
+        if battery.fullyCharged || battery.level >= 99 {
+            return (String(localized: "Full"),
+                    String(localized: "Long stays at 100% age a battery. If you stay plugged in, a charge limit keeps it lower."))
+        }
+        return (String(localized: "Holding at \(battery.level)%"),
+                String(localized: "Plugged in but paused on purpose: a charge limit or Optimized Charging. The Mac runs on the charger meanwhile."))
+    }
+
+    /// "60 W in · Mac 11 W · battery +49 W": what comes in, what the Mac uses, and the rest.
+    static func flow(_ battery: BatteryInfo) -> String? {
+        guard let system = battery.systemWatts else { return nil }
+        var parts: [String] = []
+        if let input = battery.wattsIn, battery.onPower { parts.append(String(format: String(localized: "%.0f W in"), input)) }
+        parts.append(String(format: String(localized: "Mac %.1f W"), system))
+        if let watts = battery.watts, abs(watts) >= 0.1 { parts.append(String(format: String(localized: "battery %+.1f W"), watts)) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// System Settings › Battery, where macOS keeps its charge limit.
+    @MainActor static func openSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension") { NSWorkspace.shared.open(url) }
     }
 
     static func power(_ battery: BatteryInfo) -> String {
@@ -284,14 +338,42 @@ private struct SystemCard: View {
     }
 }
 
+/// The apps using the most of something, picked from the card's menu: CPU, power, memory or disk.
 private struct TopAppsCard: View {
-    let processes: [ProcessLoad]
+    let details: SystemDetails
+    @AppStorage("stats.topBy") private var by = TopBy.cpu
     @Environment(\.notchScale) private var s
 
+    enum TopBy: String, CaseIterable {
+        case cpu, power, memory, disk
+        var title: LocalizedStringKey {
+            switch self {
+            case .cpu: "CPU"
+            case .power: "Power"
+            case .memory: "Memory"
+            case .disk: "Disk Writes"
+            }
+        }
+    }
+
     var body: some View {
+        let processes = switch by {
+        case .cpu: details.topProcesses
+        case .power: details.topByPower
+        case .memory: details.topByMemory
+        case .disk: details.topByWrites
+        }
         StatsCard(title: "Busiest", symbol: "flame") {
+            Picker("Busiest by", selection: $by) {
+                ForEach(TopBy.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .fixedSize()
+            .controlSize(.mini)
             if processes.isEmpty {
-                Text("Measuring…").detailStyle(s)
+                // Per-app energy is counted on Apple silicon only.
+                Text(by == .disk ? "Nothing writing" : (by == .power && !Self.countsEnergy ? "Not on this Mac" : "Measuring…")).detailStyle(s)
             }
             ForEach(processes) { process in
                 HStack(spacing: 4 * s) {
@@ -301,13 +383,28 @@ private struct TopAppsCard: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 4 * s)
-                    Text("\(Int((process.cpu * 100).rounded()))%")
+                    Text(Self.text(process.value, by: by))
                         .notchFont(10.5 * s, weight: .semibold)
-                        .foregroundStyle(process.cpu >= 0.8 ? NotchColor.orange : NotchColor.secondaryText)
+                        .foregroundStyle(by == .cpu && process.value >= 0.8 ? NotchColor.orange : NotchColor.secondaryText)
                 }
             }
         }
-        .help("CPU per app, as Activity Monitor shows it: 100% is one full core.")
+        .help("CPU: 100% is one full core, as in Activity Monitor. Power: watts each app is drawing. Memory: what each app holds. Disk: what each app is writing.")
+    }
+
+    #if arch(arm64)
+    static let countsEnergy = true
+    #else
+    static let countsEnergy = false
+    #endif
+
+    static func text(_ value: Double, by: TopBy) -> String {
+        switch by {
+        case .cpu: "\(Int((value * 100).rounded()))%"
+        case .power: String(format: "%.1f W", value)
+        case .memory: StatsMath.bytes(Int64(value))
+        case .disk: StatsMath.rate(value)
+        }
     }
 }
 
@@ -320,7 +417,7 @@ private struct StatsCard<Content: View>: View {
     @Environment(\.brutal) private var brutal
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: (brutal ? 8 : 14) * s, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: (brutal ? 8 : NotchStyle.cardRadius) * s, style: .continuous)
         VStack(alignment: .leading, spacing: 3 * s) {
             Label(title, systemImage: symbol)
                 .notchFont(10 * s, weight: brutal ? .bold : .semibold)

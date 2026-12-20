@@ -1,6 +1,7 @@
+import AppKit
 import SwiftUI
 
-// Home in the standard layout: up to three sections side by side, split by hairlines.
+// Home in the standard layout: up to three sections side by side, each in the shared card.
 // - Live: a call or the mic, music, Stats and AI usage, two at most. One fills the section as
 //   a card; two share it, one above the other. Clicking a card (not its buttons) opens that activity's full view.
 // - Calendar: the next event.
@@ -78,7 +79,7 @@ enum HomeSection: Hashable, Identifiable {
         }
         // A running clock already halves the Timer section, so Shortcuts can't share it too.
         let slots = HomeLayout.arrange(order: model.settings.homeWidgets, available: available, timerCanShare: clocks.isEmpty)
-        return slots.map { slot in
+        let sections: [HomeSection] = slots.map { slot in
             switch slot {
             case .timerAndShortcuts: .timerAndShortcuts
             case .widget(.live): .live(live)
@@ -89,6 +90,14 @@ enum HomeSection: Hashable, Identifiable {
             case .widget(.weather): .weather
             }
         }
+        // shortcut: read when Home redraws, not on a timer; Home is open for seconds at a time.
+        guard sections.contains(.calendar), let event = model.calendar.nextEvent, isImminent(event, at: .now) else { return sections }
+        return [.calendar] + sections.filter { $0 != .calendar }
+    }
+
+    /// A meeting starting in the next quarter hour, or on now: Home leads with it.
+    static func isImminent(_ event: CalendarEvent, at now: Date) -> Bool {
+        event.isHappening(at: now) || event.start.timeIntervalSince(now) <= 15 * 60
     }
 }
 
@@ -100,14 +109,8 @@ struct StandardHomeBody: View {
         let sections = HomeSection.sections(for: model)
         HStack(alignment: .top, spacing: 0) {
             ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
-                if index > 0, case .live = sections[index - 1] {
-                    Color.clear.frame(width: 14 * s)
-                } else if index > 0 {
-                    Rectangle()
-                        .fill(Color.white.opacity(0.1))
-                        .frame(width: 1)
-                        .padding(.vertical, 8 * s)
-                        .padding(.horizontal, 12 * s)
+                if index > 0 {
+                    Color.clear.frame(width: NotchStyle.gap * s)
                 }
                 view(for: section)
             }
@@ -141,7 +144,8 @@ struct StandardHomeBody: View {
             CalendarSection(model: model, calendar: model.calendar)
                 .sectionFrame()
         case .timer(let running):
-            VStack(alignment: .leading, spacing: 8 * s) {
+            // Running clocks are cards of their own, stacked above the presets' card.
+            VStack(alignment: .leading, spacing: NotchStyle.gap * s) {
                 ForEach(running, id: \.self) { item in
                     LiveCard(model: model, item: item, compact: true)
                         .frame(height: 50 * s)
@@ -150,9 +154,10 @@ struct StandardHomeBody: View {
                 if running.count < 2 {
                     // Under a running clock, its card already says "Timer"; just the presets.
                     TimerSection(model: model, compact: !running.isEmpty, showsHeader: running.isEmpty)
+                        .sectionFrame()
                 }
             }
-            .sectionFrame()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         case .shortcuts:
             ShortcutsSection(model: model, compact: false)
                 .sectionFrame()
@@ -173,8 +178,20 @@ struct StandardHomeBody: View {
 }
 
 private extension View {
+    /// Every section sits in the same card as the live ones, so Home reads as one row of equals.
     func sectionFrame() -> some View {
-        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        modifier(SectionCard())
+    }
+}
+
+private struct SectionCard: ViewModifier {
+    @Environment(\.notchScale) private var s
+
+    func body(content: Content) -> some View {
+        content
+            .padding(NotchStyle.cardPadding * s)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .panelCard()
     }
 }
 
@@ -251,7 +268,7 @@ private struct LiveCard: View {
     @Environment(\.brutal) private var brutal
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: (compact ? 12 : 16) * s, style: .continuous)
+        let shape = NotchStyle.card(s)
         Group {
             switch item {
             case .call: LiveCall(model: model, compact: compact)
@@ -266,7 +283,7 @@ private struct LiveCard: View {
         .padding(.horizontal, (compact ? 8 : 10) * s)
         .padding(.vertical, (compact ? 6 : 10) * s)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .leading : .topLeading)
-        .notchCard(shape, brutal: brutal, fill: Color.white.opacity(isHovering && opensFullView ? 0.11 : 0.07), scale: s)
+        .notchCard(shape, brutal: brutal, fill: isHovering && opensFullView ? NotchStyle.cardHover : NotchStyle.cardFill, scale: s)
         .overlay(alignment: .topTrailing) {
             if opensFullView && !compact {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
@@ -521,8 +538,8 @@ private struct LiveStopwatch: View {
     var body: some View {
         let isRunning = model.stopwatch.stopwatch?.isRunning == true
         LiveClock(
-            symbol: "stopwatch",
-            title: "Stopwatch",
+            symbol: model.stopwatch.label == nil ? "stopwatch" : "scope",
+            title: model.stopwatch.label.map { "\($0)" } ?? "Stopwatch",
             isPaused: !isRunning,
             pauseLabel: isRunning ? "Pause Stopwatch" : "Resume Stopwatch",
             cancelLabel: "Reset Stopwatch",
@@ -701,6 +718,18 @@ private struct CalendarSection: View {
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel(Text(calendar.nextEvent.map { "Next event, \($0.title)" } ?? "Calendar"))
+            .overlay(alignment: .bottomTrailing) {
+                // About to start: join from Home in one click. Beside the card's own button, not
+                // inside it, so the click reaches it.
+                TimelineView(.everyMinute) { context in
+                    if let event = CalendarRules.nextEvent(in: calendar.events, at: context.date),
+                       let url = event.joinURL, HomeSection.isImminent(event, at: context.date) {
+                        Button("Join") { NSWorkspace.shared.open(url) }
+                            .buttonStyle(JoinButtonStyle(scale: s))
+                            .help("Join on \(event.joinProvider?.rawValue ?? "the call")")
+                    }
+                }
+            }
         }
     }
 

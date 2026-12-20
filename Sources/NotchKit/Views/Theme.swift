@@ -34,10 +34,40 @@ enum BrutalPalette {
     static let shadowOffset: CGFloat = 5
 }
 
+/// The one set of sizes every panel shares, before the notch's scale. Inner shapes use
+/// `innerRadius` (the card's radius less its padding) so corners nest evenly.
+enum NotchStyle {
+    static let cardRadius: CGFloat = 14
+    static let innerRadius: CGFloat = 9
+    static let cardPadding: CGFloat = 10
+    static let gap: CGFloat = 8
+    static let cardFill = Color.white.opacity(0.07)
+    static let cardHover = Color.white.opacity(0.11)
+
+    static func card(_ s: CGFloat) -> RoundedRectangle {
+        RoundedRectangle(cornerRadius: cardRadius * s, style: .continuous)
+    }
+}
+
+/// A panel card in the shared shape and fill, lighter under the pointer when it opens something.
+private struct PanelCard: ViewModifier {
+    var hovering = false
+    @Environment(\.brutal) private var brutal
+    @Environment(\.notchScale) private var s
+
+    func body(content: Content) -> some View {
+        content.notchCard(NotchStyle.card(s), brutal: brutal, fill: hovering ? NotchStyle.cardHover : NotchStyle.cardFill, scale: s)
+    }
+}
+
 extension View {
+    func panelCard(hovering: Bool = false) -> some View {
+        modifier(PanelCard(hovering: hovering))
+    }
+
     /// The card look: a faint fill, or on Brutal an opaque face with a hard edge on an offset
     /// plate (opaque, so the plate doesn't show through).
-    func notchCard(_ shape: some InsettableShape, brutal: Bool, fill: Color = Color.white.opacity(0.07), scale s: CGFloat) -> some View {
+    func notchCard(_ shape: some InsettableShape, brutal: Bool, fill: Color = NotchStyle.cardFill, scale s: CGFloat) -> some View {
         background(shape.fill(brutal ? Color(white: 0.09) : fill))
             .overlay { if brutal { shape.strokeBorder(BrutalPalette.edge.opacity(0.9), lineWidth: BrutalPalette.edgeWidth) } }
             .background { if brutal { shape.fill(BrutalPalette.shadow).offset(x: 3 * s, y: 3 * s) } }
@@ -383,16 +413,20 @@ extension AnyTransition {
     }
 
     /// Switching tabs while Home is open: a quick, soft crossfade, like a segmented control.
-    static var nookTab: AnyTransition {
-        .asymmetric(
+    /// One page to another. `step` is the way along the strip (1 right, -1 left): the new page
+    /// slides in from that side and the old one leaves the other way, so the pages feel like a
+    /// row of places. 0 (or Reduce Motion) just crossfades.
+    static func nookTab(step: Int) -> AnyTransition {
+        let shift = CGFloat(step) * 28
+        return .asymmetric(
             insertion: .modifier(
                 active: BlurFade(blur: 3, scale: 1, opacity: 0),
                 identity: BlurFade(blur: 0, scale: 1, opacity: 1)
-            ).animation(.smooth(duration: 0.22).delay(0.04)),
+            ).combined(with: .offset(x: shift)).animation(.spring(response: 0.34, dampingFraction: 0.86).delay(0.03)),
             removal: .modifier(
                 active: BlurFade(blur: 3, scale: 1, opacity: 0),
                 identity: BlurFade(blur: 0, scale: 1, opacity: 1)
-            ).animation(.easeOut(duration: 0.1))
+            ).combined(with: .offset(x: -shift)).animation(.easeOut(duration: 0.12))
         )
     }
 }

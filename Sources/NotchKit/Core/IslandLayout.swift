@@ -242,13 +242,14 @@ public struct LayoutEngine: Equatable, Sendable {
 
     /// Room for the line of lyrics under the compact music shape, when the song has timed lyrics.
     public func compactLyricsHeight(for kind: ActivityKind, home: HomeContent) -> CGFloat {
-        kind == .nowPlaying && home.hasLyrics ? (IslandMetrics.compactLyrics * scale).rounded() : 0
+        let hasLine = (kind == .nowPlaying && home.hasLyrics) || (kind == .stopwatch && home.hasAnchor)
+        return hasLine ? (IslandMetrics.compactLyrics * scale).rounded() : 0
     }
 
     /// Volume and brightness use a slimmer shape than other alerts.
     private func alertBodySize(for alert: IslandAlert) -> CGSize {
         switch alert {
-        case .upcomingEvent, .shortcut, .download, .agentFinished:
+        case .upcomingEvent, .shortcut, .download, .agentFinished, .pickUp:
             // Names need room beside the camera.
             CGSize(width: notch.width + 2 * max(earWidth, (IslandMetrics.namedAlertEarWidth * scale).rounded()), height: compactHeight + (6 * scale).rounded())
         case .level:

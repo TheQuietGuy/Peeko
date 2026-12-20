@@ -10,8 +10,17 @@ final class SettingsNavigation {
         var generalPage: GeneralPage
     }
 
-    private var history: [Entry] = [Entry(selection: .general, generalPage: .overview)]
+    private static let lastPaneKey = "settings.lastPane"
+    private let defaults: UserDefaults
+    private var history: [Entry]
     private var historyIndex: Int = 0
+
+    /// Opens where you left off, as System Settings does.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        let last = SettingsWindowController.Tab(rawValue: defaults.integer(forKey: Self.lastPaneKey)) ?? .general
+        history = [Entry(selection: last, generalPage: .overview)]
+    }
 
     var current: Entry {
         history[historyIndex]
@@ -38,21 +47,30 @@ final class SettingsNavigation {
         }
         history.append(entry)
         historyIndex = history.count - 1
+        remember()
+    }
+
+    private func remember() {
+        // An update pane is only there while an update is; don't come back to it.
+        guard current.selection != .softwareUpdate else { return }
+        defaults.set(current.selection.rawValue, forKey: Self.lastPaneKey)
     }
 
     func goBack() {
         guard canGoBack else { return }
         historyIndex -= 1
+        remember()
     }
 
     func goForward() {
         guard canGoForward else { return }
         historyIndex += 1
+        remember()
     }
 }
 
 enum GeneralPage {
-    case overview, about, softwareUpdate, nowPlaying, codingAssistants
+    case overview, about, softwareUpdate
 }
 
 /// A sidebar keeps the app's settings grouped by purpose.
@@ -76,18 +94,31 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
             }
         }
 
-        /// The sidebar keeps the icons the Settings tabs have always had.
+        /// Filled symbols on coloured tiles, like System Settings' sidebar.
         var symbol: String {
             switch self {
-            case .general: "gearshape"
-            case .appearance: "capsule"
-            case .activities: "square.stack.3d.up"
-            case .home: "house"
-            case .about: "info.circle"
+            case .general: "gearshape.fill"
+            case .appearance: "paintbrush.fill"
+            case .activities: "bell.badge.fill"
+            case .home: "house.fill"
+            case .about: "info.circle.fill"
             case .nowPlaying: "music.note"
-            case .codingAssistants: "terminal"
-            case .shortcuts: "square.2.layers.3d"
-            case .softwareUpdate: "arrow.down.circle"
+            case .codingAssistants: "terminal.fill"
+            case .shortcuts: "square.2.layers.3d.fill"
+            case .softwareUpdate: "arrow.down.circle.fill"
+            }
+        }
+
+        var tileColor: Color {
+            switch self {
+            case .general, .about: .gray
+            case .appearance: .indigo
+            case .activities: .red
+            case .home: .blue
+            case .nowPlaying: .pink
+            case .codingAssistants: .orange
+            case .shortcuts: .teal
+            case .softwareUpdate: .blue
             }
         }
     }
@@ -103,10 +134,6 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
             switch tab {
             case .about:
                 navigation.navigateTo(selection: .general, generalPage: .about)
-            case .nowPlaying:
-                navigation.navigateTo(selection: .general, generalPage: .nowPlaying)
-            case .codingAssistants:
-                navigation.navigateTo(selection: .general, generalPage: .codingAssistants)
             case .shortcuts:
                 navigation.navigateTo(selection: .home, generalPage: .overview)
             case .softwareUpdate:
@@ -170,18 +197,7 @@ private struct SettingsRootView: View {
         model.updater.availableRelease != nil
     }
 
-    private var categories: [SettingsWindowController.Tab] {
-        var all: [SettingsWindowController.Tab] = [
-            .general,
-            .appearance,
-            .home,
-            .activities
-        ]
-        if isUpdateAvailable {
-            all.insert(.softwareUpdate, at: 0)
-        }
-        return all
-    }
+
 
     private var searchResults: [SettingsSearchResult] { SettingsSearch.results(for: search) }
     private var isSearching: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -191,8 +207,8 @@ private struct SettingsRootView: View {
         case .general: navigation.navigateTo(selection: .general, generalPage: .overview)
         case .about: navigation.navigateTo(selection: .general, generalPage: .about)
         case .update: navigation.navigateTo(selection: .general, generalPage: .softwareUpdate)
-        case .media: navigation.navigateTo(selection: .general, generalPage: .nowPlaying)
-        case .coding: navigation.navigateTo(selection: .general, generalPage: .codingAssistants)
+        case .media: navigation.navigateTo(selection: .nowPlaying, generalPage: .overview)
+        case .coding: navigation.navigateTo(selection: .codingAssistants, generalPage: .overview)
         case .appearance: navigation.navigateTo(selection: .appearance, generalPage: .overview)
         case .home: navigation.navigateTo(selection: .home, generalPage: .overview)
         case .activities: navigation.navigateTo(selection: .activities, generalPage: .overview)
@@ -221,12 +237,22 @@ private struct SettingsRootView: View {
                         .listStyle(.sidebar)
                     }
                 } else {
-                    List(categories, selection: Binding<SettingsWindowController.Tab?>(get: { navigation.selection }, set: { selection in
+                    List(selection: Binding<SettingsWindowController.Tab?>(get: { navigation.selection }, set: { selection in
                         if let selection { navigation.navigateTo(selection: selection, generalPage: .overview) }
-                    })) { tab in
-                        Label(tab.title, systemImage: tab.symbol)
-                            .badge(tab == .softwareUpdate && isUpdateAvailable ? 1 : 0)
-                            .tag(tab)
+                    })) {
+                        if isUpdateAvailable {
+                            row(.softwareUpdate).badge(1)
+                        }
+                        Section("Peeko") {
+                            row(.general)
+                            row(.appearance)
+                        }
+                        Section("Features") {
+                            row(.home)
+                            row(.activities)
+                            row(.nowPlaying)
+                            row(.codingAssistants)
+                        }
                     }
                     .listStyle(.sidebar)
                 }
@@ -245,18 +271,12 @@ private struct SettingsRootView: View {
                                 settings: model.settings,
                                 updater: model.updater,
                                 openAbout: { navigation.generalPage = .about },
-                                openSoftwareUpdate: { navigation.generalPage = .softwareUpdate },
-                                openNowPlaying: { navigation.generalPage = .nowPlaying },
-                                openCodingAssistants: { navigation.generalPage = .codingAssistants }
+                                openSoftwareUpdate: { navigation.generalPage = .softwareUpdate }
                             )
                         case .about:
                             AboutSettingsView()
                         case .softwareUpdate:
                             SoftwareUpdateSettingsView(settings: model.settings, updater: model.updater)
-                        case .nowPlaying:
-                            NowPlayingSettingsView(settings: model.settings, nowPlaying: model.nowPlaying, listenBrainz: model.listenBrainz)
-                        case .codingAssistants:
-                            CodingAssistantSettingsView(settings: model.settings, aiUsage: model.aiUsage)
                         }
                     case .softwareUpdate: SoftwareUpdateSettingsView(settings: model.settings, updater: model.updater)
                     case .appearance: AppearanceSettingsView(settings: model.settings)
@@ -295,19 +315,18 @@ private struct SettingsRootView: View {
         navigation.selection == .softwareUpdate || (navigation.selection == .general && navigation.generalPage == .softwareUpdate)
     }
 
-    private var isNowPlaying: Bool {
-        navigation.selection == .nowPlaying || (navigation.selection == .general && navigation.generalPage == .nowPlaying)
-    }
-
-    private var isCodingAssistants: Bool {
-        navigation.selection == .codingAssistants || (navigation.selection == .general && navigation.generalPage == .codingAssistants)
+    private func row(_ tab: SettingsWindowController.Tab) -> some View {
+        Label {
+            Text(tab.title)
+        } icon: {
+            SettingsCategoryIcon(symbol: tab.symbol, tileColor: tab.tileColor, size: 20)
+        }
+        .tag(tab)
     }
 
     private var detailTitle: String {
         if isAbout { return "About" }
         if isSoftwareUpdate { return "Software Update" }
-        if isNowPlaying { return "Now Playing" }
-        if isCodingAssistants { return "Coding Assistants" }
         return navigation.selection.title
     }
 }

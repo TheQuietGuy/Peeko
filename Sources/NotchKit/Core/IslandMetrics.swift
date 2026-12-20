@@ -155,8 +155,11 @@ public struct HomeContent: Equatable, Sendable {
     public var hasLyrics: Bool
     /// Clipboard's search bar is open below the clips.
     public var hasClipboardSearch: Bool
+    /// The stopwatch has a label: what you're doing hangs under its row, like lyrics.
+    public var hasAnchor: Bool
 
-    public init(hasMedia: Bool = false, hasEvent: Bool = false, hasTimer: Bool = true, hasShortcuts: Bool = false, hasMediaSwitcher: Bool = false, hasLyrics: Bool = false, hasClipboardSearch: Bool = false) {
+    public init(hasMedia: Bool = false, hasEvent: Bool = false, hasTimer: Bool = true, hasShortcuts: Bool = false, hasMediaSwitcher: Bool = false, hasLyrics: Bool = false, hasClipboardSearch: Bool = false, hasAnchor: Bool = false) {
+        self.hasAnchor = hasAnchor
         self.hasMedia = hasMedia
         self.hasEvent = hasEvent
         self.hasTimer = hasTimer

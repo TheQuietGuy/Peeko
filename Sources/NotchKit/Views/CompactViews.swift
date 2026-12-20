@@ -12,7 +12,9 @@ struct CompactView: View {
     var body: some View {
         // Timed lyrics hang one line under the music's row, as tall as the layout made room for.
         let lyrics = kind == .nowPlaying && model.showsLyrics ? model.lyrics.current : nil
-        let lyricsHeight = lyrics == nil ? 0 : (IslandMetrics.compactLyrics * sizeScale).rounded()
+        // So does what you said you're doing, under a labelled stopwatch.
+        let anchor = kind == .stopwatch ? model.stopwatch.label : nil
+        let lyricsHeight = lyrics == nil && anchor == nil ? 0 : (IslandMetrics.compactLyrics * sizeScale).rounded()
         let rowHeight = size.height - lyricsHeight
         let scale = CompactScale(height: rowHeight, size: sizeScale)
         let edge = scale.padding + 2
@@ -31,6 +33,16 @@ struct CompactView: View {
             if let lyrics {
                 LyricsLine(lyrics: lyrics, service: model.nowPlaying, size: (11 * sizeScale).rounded(),
                            offset: model.lyricsOffset, romanized: model.settings.romanizeLyrics ? model.romanizedLines : [])
+                    .padding(.horizontal, edge + 6)
+                    .padding(.bottom, 4 * sizeScale)
+                    .frame(width: size.width, height: lyricsHeight)
+            }
+            if let anchor {
+                Text(anchor)
+                    .notchFont((11 * sizeScale).rounded(), weight: .semibold)
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                     .padding(.horizontal, edge + 6)
                     .padding(.bottom, 4 * sizeScale)
                     .frame(width: size.width, height: lyricsHeight)
@@ -58,10 +70,10 @@ struct CompactView: View {
                 .foregroundStyle(mode.tint)
                 .accessibilityLabel(Text(mode.title))
         case .stopwatch:
-            Image(systemName: "stopwatch.fill")
+            Image(systemName: model.stopwatch.label == nil ? "stopwatch.fill" : "scope")
                 .notchFont(scale.fontSize + 1, weight: .semibold)
                 .foregroundStyle(NotchColor.orange)
-                .accessibilityLabel(Text("Stopwatch"))
+                .accessibilityLabel(Text(model.stopwatch.label ?? String(localized: "Stopwatch")))
         case .call:
             if let session = model.calls.session, !session.isCall {
                 AppIconView(icon: model.calls.appIcon, symbol: "mic.fill", tint: NotchColor.orange, size: scale.icon)

@@ -22,6 +22,7 @@ enum SettingsSearch {
         .init(title: "Lyrics", path: "General › Now Playing", page: .media, keywords: "songs music subtitles spotify musixmatch sign in romanised romaji pinyin arabic arabizi translate spanish french italian korean japanese chinese offset timing hidden wrong netease karaoke big line lrc"),
         .init(title: "Song colour glow", path: "General › Now Playing", page: .media, keywords: "color glow album art accent tint"),
         .init(title: "Live music bars", path: "General › Now Playing", page: .media, keywords: "spectrum equalizer visualizer waveform audio levels"),
+        .init(title: "Pulse to the beat", path: "General › Now Playing", page: .media, keywords: "beat bpm tempo bounce bump rhythm dance"),
         .init(title: "Music apps", path: "General › Now Playing", page: .media, keywords: "media browser spotify youtube filter telegram whatsapp voice message"),
         .init(title: "Scrobbling", path: "General › Now Playing", page: .media, keywords: "listenbrainz last.fm lastfm scrobble history token"),
         .init(title: "Coding Assistants", path: "General", page: .coding, keywords: "claude codex copilot cursor antigravity approval"),
@@ -51,6 +52,7 @@ enum SettingsSearch {
         .init(title: "Battery and Charging", path: "Activities & Alerts", page: .activities, keywords: "battery charging power alert"),
         .init(title: "Volume & Brightness", path: "Activities & Alerts", page: .activities, keywords: "sound volume brightness level"),
         .init(title: "AirDrop", path: "Activities & Alerts", page: .activities, keywords: "share files"),
+        .init(title: "Pick Up Where You Left Off", path: "Activities & Alerts", page: .activities, keywords: "resume where was i break return interruption lock call anchor"),
     ]
 
     static func results(for query: String) -> [SettingsSearchResult] {

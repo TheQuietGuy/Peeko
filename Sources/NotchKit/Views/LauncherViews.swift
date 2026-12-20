@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: Launcher
 
-/// Everything the notch can do as a grid of tiles, each with its ⌃⌥ shortcut: five to a row,
+/// Everything the notch can do as a grid of tiles, each with its ⌃⌥ shortcut on hover: eight to a row,
 /// two rows to a page. More tiles make more pages, scrolled through with dots on the right.
 struct LauncherBody: View {
     let model: IslandModel
@@ -100,7 +100,7 @@ private struct PageDots: View {
     }
 }
 
-/// One feature: its icon, its name, and its shortcut in small grey type underneath.
+/// One feature: its icon, its name, and under the pointer its shortcut in small grey type.
 private struct LauncherTile: View {
     let model: IslandModel
     let item: LauncherItem
@@ -124,7 +124,7 @@ private struct LauncherTile: View {
                     .notchFont(11.5 * s, weight: .medium)
                     .foregroundStyle(.white.opacity(0.92))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .minimumScaleFactor(0.7)
                     .padding(.top, 7 * s)
                 if model.settings.keyboardShortcutsEnabled {
                     Text(item.shortcutLabel)
@@ -132,15 +132,14 @@ private struct LauncherTile: View {
                         .kerning(0.5 * s)
                         .foregroundStyle(Color.white.opacity(0.38))
                         .padding(.top, 2 * s)
+                        // On hover only: fourteen key combos at once read as noise.
+                        .opacity(isHovering ? 1 : 0)
                 }
             }
-            .padding(.horizontal, 6 * s)
+            .padding(.horizontal, 3 * s)
             .frame(maxWidth: .infinity)
             .frame(height: IslandMetrics.Nook.launcherTile * s)
-            .background(
-                RoundedRectangle(cornerRadius: 16 * s, style: .continuous)
-                    .fill(Color.white.opacity(isHovering ? 0.1 : 0.055))
-            )
+            .background(NotchStyle.card(s).fill(isHovering ? NotchStyle.cardHover : NotchStyle.cardFill))
             .overlay(alignment: .topTrailing) {
                 if isEditing {
                     // Ticked: already beside Home. Plus: room to add it.
@@ -160,7 +159,7 @@ private struct LauncherTile: View {
                 }
             }
             .opacity(isEditing && atCapacity && !isSelected ? 0.5 : 1)
-            .contentShape(RoundedRectangle(cornerRadius: 16 * s, style: .continuous))
+            .contentShape(NotchStyle.card(s))
             .animation(.easeOut(duration: 0.15), value: isHovering)
         }
         // Click to open (or, while editing, add or remove); hold any tile to start editing the
@@ -212,6 +211,9 @@ private struct LauncherTile: View {
         case .aiUsage: NotchColor.orange
         case .arcade: NeonPalette.pink
         case .prompter: NeonPalette.cyan
+        case .studio: NeonPalette.violet
+        case .visualizer: NeonPalette.pink
+        case .voiceMemo: NotchColor.red
         default: .white
         }
     }

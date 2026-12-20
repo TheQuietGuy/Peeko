@@ -58,7 +58,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Mirror shows your camera so you can check how you look before a call. Nothing is recorded.</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Live music bars measure how loud your Mac's sound is so the bars move with the music. Nothing is recorded, saved or sent.</string>
+	<string>Live music bars and the Visualizer measure your Mac's sound so they move with the music, and find its beat and key. Nothing is recorded, saved or sent.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The Studio's tuner listens for the note you play, and Voice Memo records what you say into Music › Peeko Memos. The tuner keeps nothing.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Peeko reads the saved document or web address of the window you drop into Tray, and which song Spotify is playing when Spotify lyrics are on.</string>
 	<key>NSHumanReadableCopyright</key>

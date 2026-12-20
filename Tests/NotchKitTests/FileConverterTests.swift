@@ -26,7 +26,8 @@ struct FileConverterTests {
         #expect(FileConverter.isConvertible(url: URL(fileURLWithPath: "/tmp/photo.JPG")))
         #expect(FileConverter.isConvertible(url: URL(fileURLWithPath: "/tmp/photo.webp")))
         #expect(FileConverter.isConvertible(url: URL(fileURLWithPath: "/tmp/photo.heic")))
-        #expect(!FileConverter.isConvertible(url: URL(fileURLWithPath: "/tmp/song.mp3")))
+        #expect(FileConverter.isConvertible(url: URL(fileURLWithPath: "/tmp/song.mp3")), "sound converts too")
+        #expect(!FileConverter.isConvertible(url: URL(fileURLWithPath: "/tmp/backup.zip")))
         #expect(!FileConverter.isConvertible(url: URL(fileURLWithPath: "/tmp/doc.pdf")))
 
         let available = FileConverter.availableExportFormats(for: URL(fileURLWithPath: "/tmp/photo.png"))

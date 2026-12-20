@@ -202,7 +202,7 @@ struct ProductivityModelTests {
 
     @Test func onlyFourTabsSitInTheBar() {
         #expect(HomeTab.allCases.filter(\.isTab) == [.home, .tray, .clipboard, .stats])
-        #expect(HomeTab.allCases.filter(\.isPanel) == [.notes, .mirror, .timers, .calendar, .reminders, .weather, .colors, .countdowns, .aiUsage, .arcade, .prompter])
+        #expect(HomeTab.allCases.filter(\.isPanel) == [.notes, .mirror, .timers, .calendar, .reminders, .weather, .colors, .countdowns, .aiUsage, .arcade, .prompter, .studio, .visualizer])
     }
 
     @Test func nookTabsShareOneSize() {

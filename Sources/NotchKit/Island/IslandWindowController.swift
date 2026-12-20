@@ -209,7 +209,9 @@ public final class IslandWindowController {
         let wantsKeyboard = isActive && (model.presentation == .notes
             || (model.presentation == .clipboard && model.isSearchingClipboard)
             || (model.presentation == .nook(.weather) && model.weatherNeedsCity)
-            || (model.presentation == .nook(.countdowns) && model.isAddingCountdown))
+            || (model.presentation == .nook(.countdowns) && model.isAddingCountdown)
+            // The studio plays from the keyboard, Musical Typing style.
+            || (model.presentation == .nook(.studio) && model.studioMode.usesKeyboard))
         // The elongated Home has Notes and To-dos inline: the panel may take the keyboard, but
         // only once you click into one of them, so the app you were in keeps it until then.
         let mayType = isActive && model.presentation == .home && model.settings.appearance.nookLayout == .elongated
@@ -231,6 +233,7 @@ public final class IslandWindowController {
             _ = model.isSearchingClipboard
             _ = model.presentation == .nook(.weather) && model.weatherNeedsCity
             _ = model.presentation == .nook(.countdowns) && model.isAddingCountdown
+            _ = model.presentation == .nook(.studio) && model.studioMode.usesKeyboard
             _ = model.presentation == .home && model.settings.appearance.nookLayout == .elongated
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.observeKeyboard() }
@@ -648,6 +651,9 @@ public final class IslandWindowController {
         guard isActive else { return false }
         let presentation = model.presentation
         guard model.isHoveringPill || model.isHoveringNotch else { return false }
+        if let tab = presentation.homeTab {
+            return handlePageSwipe(event, on: tab)
+        }
         let accepts: Bool = switch presentation {
         case .hidden, .idle, .compact, .expanded: true
         default: false
@@ -682,6 +688,30 @@ public final class IslandWindowController {
                 model.pull(open: Self.fingersMovedDown(event.scrollingDeltaY, event))
             }
         }
+        return true
+    }
+
+    /// On an open page a sideways trackpad swipe moves along the strip. Everything else, and
+    /// pages that scroll sideways themselves, keep their own scrolling.
+    private func handlePageSwipe(_ event: NSEvent, on tab: HomeTab) -> Bool {
+        let scrollsSideways: Bool = switch tab {
+        case .clipboard, .tray, .countdowns: true
+        case .home: model.settings.appearance.nookLayout == .elongated
+        default: false
+        }
+        // A mouse wheel has no phases to tell a swipe from scrolling, so it only scrolls.
+        guard !scrollsSideways, event.phase != [] || event.momentumPhase != [] else { return false }
+        if event.momentumPhase != [] { return scrollHandled }
+        if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
+            scrollTotal = .zero
+            scrollHandled = false
+        }
+        scrollTotal.width += event.scrollingDeltaX
+        scrollTotal.height += event.scrollingDeltaY
+        if scrollHandled { return true }
+        guard abs(scrollTotal.width) > 30, abs(scrollTotal.width) > 2 * abs(scrollTotal.height) else { return false }
+        scrollHandled = true
+        model.swipeTab(forward: scrollTotal.width < 0)
         return true
     }
 

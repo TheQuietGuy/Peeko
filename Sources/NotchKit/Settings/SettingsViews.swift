@@ -52,8 +52,6 @@ struct GeneralSettingsView: View {
     let updater: Updater
     let openAbout: () -> Void
     let openSoftwareUpdate: () -> Void
-    let openNowPlaying: () -> Void
-    let openCodingAssistants: () -> Void
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var needsApproval = SMAppService.mainApp.status == .requiresApproval
     @State private var launchError: String?
@@ -65,7 +63,7 @@ struct GeneralSettingsView: View {
                     SettingsCategoryIcon(symbol: "gearshape.fill", tileColor: .gray, size: 52)
                     Text("General")
                         .font(.system(size: 22, weight: .bold))
-                    Text("Manage your setup and preferences for Peeko, including startup, software updates, media, and coding assistants.")
+                    Text("Startup, display, updates and the basics of how Peeko runs.")
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -103,28 +101,6 @@ struct GeneralSettingsView: View {
                                 .background(.red, in: Circle())
                                 .accessibilityLabel(Text("One update available"))
                         }
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                Button(action: openNowPlaying) {
-                    HStack(spacing: 10) {
-                        GeneralRowIcon(symbol: "music.note", color: .pink)
-                        Text("Now Playing")
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                Button(action: openCodingAssistants) {
-                    HStack(spacing: 10) {
-                        GeneralRowIcon(symbol: "terminal.fill", color: .orange)
-                        Text("Coding Assistants")
-                        Spacer()
                         Image(systemName: "chevron.right")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.tertiary)
@@ -589,6 +565,8 @@ struct NowPlayingSettingsView: View {
                     IconToggle(title: "Song colour glow", detail: "The notch glows in the colours of the album art while music plays", symbol: "sparkles", color: .pink, isOn: $settings.songGlow)
                     if SystemAudioTap.isSupported {
                         IconToggle(title: "Live music bars", detail: "The bars move with the music. Peeko measures your Mac's sound while something plays; nothing is recorded or sent. macOS asks for access once", symbol: "waveform", color: .pink, isOn: $settings.liveMusicBars)
+                        IconToggle(title: "Pulse to the beat", detail: "The song's colour glows around the notch on every beat", symbol: "heart.fill", color: .pink, isOn: $settings.beatPulse)
+                            .disabled(!settings.liveMusicBars)
                     }
                 }
                 if !nowPlaying.isAvailable {
@@ -699,6 +677,7 @@ struct ActivitiesSettingsView: View {
                 IconToggle(title: "Low Battery", detail: "At 20% and 10%", symbol: "battery.25percent", color: .red, isOn: $settings.lowBatteryAlertsEnabled)
                 IconToggle(title: "Headphones", detail: "AirPods and other Bluetooth headphones connecting, with their battery", symbol: "airpodspro", color: .blue, isOn: $settings.headphoneAlertsEnabled)
                 IconToggle(title: "Volume & Brightness", detail: "Shows the level in the notch when you change it", symbol: "speaker.wave.2.fill", color: .indigo, isOn: $settings.levelsEnabled)
+                IconToggle(title: "Pick Up Where You Left Off", detail: "Back from a break or a call, the notch shows what you were working on. Click to carry on", symbol: "arrow.uturn.backward.circle.fill", color: .teal, isOn: $settings.pickUpEnabled)
             }
         }
         .formStyle(.grouped)

@@ -135,12 +135,17 @@ public final class SettingsStore {
     public var liveMusicBars: Bool { didSet { defaults.set(liveMusicBars, forKey: Key.liveMusicBars) } }
     /// The song's colour glows around the notch while it plays.
     public var songGlow: Bool { didSet { defaults.set(songGlow, forKey: Key.songGlow) } }
+    /// The song's colour glows around the notch on every beat, heard through Live music bars.
+    /// Off by default: a notch that moves with every beat is a lot to ask of someone working.
+    public var beatPulse: Bool { didSet { defaults.set(beatPulse, forKey: Key.beatPulse) } }
     public var timerEnabled: Bool { didSet { defaults.set(timerEnabled, forKey: Key.timer) } }
     public var callsEnabled: Bool { didSet { defaults.set(callsEnabled, forKey: Key.calls) } }
     public var airDropEnabled: Bool { didSet { defaults.set(airDropEnabled, forKey: Key.airDrop) } }
     public var chargingAlertsEnabled: Bool { didSet { defaults.set(chargingAlertsEnabled, forKey: Key.charging) } }
     public var lowBatteryAlertsEnabled: Bool { didSet { defaults.set(lowBatteryAlertsEnabled, forKey: Key.lowBattery) } }
     public var headphoneAlertsEnabled: Bool { didSet { defaults.set(headphoneAlertsEnabled, forKey: Key.headphones) } }
+    /// After a break (lock, sleep or a call), offer the app and document you were in.
+    public var pickUpEnabled: Bool { didSet { defaults.set(pickUpEnabled, forKey: Key.pickUp) } }
     public var trayEnabled: Bool { didSet { defaults.set(trayEnabled, forKey: Key.tray) } }
     public var mirrorEnabled: Bool { didSet { defaults.set(mirrorEnabled, forKey: Key.mirror) } }
     /// Keep a history of copied text (memory only, passwords skipped).
@@ -309,6 +314,7 @@ public final class SettingsStore {
         hiddenLyrics = defaults.stringArray(forKey: Key.hiddenLyrics) ?? []
         liveMusicBars = defaults.object(forKey: Key.liveMusicBars) as? Bool ?? true
         songGlow = defaults.object(forKey: Key.songGlow) as? Bool ?? true
+        beatPulse = defaults.object(forKey: Key.beatPulse) as? Bool ?? false
         if let saved = defaults.stringArray(forKey: Key.agentApprovalKinds) {
             agentApprovals = Set(saved.compactMap(AgentKind.init(rawValue:)))
         } else {
@@ -322,6 +328,7 @@ public final class SettingsStore {
         lowBatteryAlertsEnabled = defaults.object(forKey: Key.lowBattery) as? Bool ?? true
         // Off by default: macOS shows its own banner; ours adds the battery level.
         headphoneAlertsEnabled = defaults.object(forKey: Key.headphones) as? Bool ?? false
+        pickUpEnabled = defaults.object(forKey: Key.pickUp) as? Bool ?? true
         hasShownWelcome = defaults.bool(forKey: Key.welcome)
         trayEnabled = defaults.object(forKey: Key.tray) as? Bool ?? true
         mirrorEnabled = defaults.object(forKey: Key.mirror) as? Bool ?? true
@@ -475,6 +482,7 @@ public final class SettingsStore {
         static let hiddenLyrics = "activity.lyrics.hidden"
         static let liveMusicBars = "activity.liveMusicBars"
         static let songGlow = "activity.songGlow"
+        static let beatPulse = "activity.beatPulse"
         /// The single Claude Code switch from earlier builds, read once to carry it over.
         static let agentApprovals = "activity.agentApprovals"
         static let agentApprovalKinds = "activity.agentApprovalKinds"
@@ -507,6 +515,7 @@ public final class SettingsStore {
         static let checksForUpdates = "general.checksForUpdates"
         static let installsUpdatesAutomatically = "general.installsUpdatesAutomatically"
         static let agentFinishedAlerts = "agents.finishedAlerts"
+        static let pickUp = "alerts.pickUp"
         static let agentWatchesTranscript = "agents.watchesTranscript"
         static let aiUsageEnabled = "aiUsage.enabled"
         static let aiUsageShowHomeWidget = "aiUsage.showHomeWidget"

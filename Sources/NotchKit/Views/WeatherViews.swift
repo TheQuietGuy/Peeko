@@ -230,7 +230,7 @@ private struct WeatherHours: View {
             }
         }
         .padding(.vertical, 6 * s)
-        .background(RoundedRectangle(cornerRadius: 12 * s, style: .continuous).fill(Color.white.opacity(0.07)))
+        .background(NotchStyle.card(s).fill(NotchStyle.cardFill))
     }
 }
 
@@ -297,7 +297,7 @@ private struct WeatherWeek: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6 * s)
-                .background(RoundedRectangle(cornerRadius: 10 * s, style: .continuous).fill(Color.white.opacity(isPicked ? 0.16 : 0.05)))
+                .background(NotchStyle.card(s).fill(isPicked ? Color.white.opacity(0.16) : NotchStyle.cardFill))
                 .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableButtonStyle())

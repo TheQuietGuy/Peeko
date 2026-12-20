@@ -559,15 +559,14 @@ struct DropSplitTests {
 
 @Suite("Grid pages")
 struct GridPageTests {
-    @Test func everythingFitsOnOnePage() {
-        // AI Agent Usage is hidden until it's turned on; everything else fills two rows exactly.
+    @Test func pagesFillBeforeTheNextStarts() {
+        // Two rows of eight a page, so names never truncate; the studio tools start page two.
         let standard = LauncherItem.allCases.filter { $0 != .aiUsage }
         let pages = LauncherBody.pages(standard)
         #expect(LauncherBody.columns == 8)
-        #expect(standard.count == 16, "two full rows, no empty spots")
-        #expect(pages.count == 1, "no feature hides on a second page")
-        #expect(pages[0].count == standard.count)
-        #expect(LauncherBody.pages(standard + standard).count == 2)
+        #expect(pages.count == 2)
+        #expect(pages[0].count == 16, "the first page is full")
+        #expect(pages[1].first == .studio)
         #expect(LauncherBody.pages(Array(LauncherItem.allCases.prefix(4))).count == 1)
         #expect(LauncherBody.pages([]).count == 1, "an empty grid still has its page")
     }

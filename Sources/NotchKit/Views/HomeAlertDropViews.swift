@@ -72,7 +72,7 @@ struct AlertView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(kind == .volume ? "Volume" : "Brightness"))
             .accessibilityValue(Text(muted ? "Muted" : "\(Int((value * 100).rounded())) percent"))
-        case .upcomingEvent(let title, let minutes):
+        case .upcomingEvent(let title, let minutes, let join):
             AlertRow(cameraGap: cameraGap) {
                 HStack(spacing: 6 * s) {
                     Image(systemName: "calendar")
@@ -82,9 +82,10 @@ struct AlertView: View {
                         .truncationMode(.tail)
                 }
             } trailing: {
-                Text(minutes <= 0 ? "Starting now" : "In \(minutes) min")
+                Text(join != nil && minutes <= 1 ? "Join" : (minutes <= 0 ? "Starting now" : "In \(minutes) min"))
                     .foregroundStyle(NotchColor.red)
             }
+            .help(join != nil ? "Click to join the call" : "Click to see your day")
             .accessibilityElement(children: .combine)
         case .download(let url):
             AlertRow(cameraGap: cameraGap) {
@@ -133,6 +134,25 @@ struct AlertView: View {
                     .truncationMode(.middle)
             }
             .help("\(agent) has finished")
+            .accessibilityElement(children: .combine)
+        case .pickUp(let spot):
+            AlertRow(cameraGap: cameraGap) {
+                HStack(spacing: 6 * s) {
+                    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: spot.bundleID) {
+                        Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                            .resizable()
+                            .frame(width: 20 * s, height: 20 * s)
+                    }
+                    // What you said you were doing comes first; it's the thread to pick up.
+                    Text(spot.intent ?? spot.detail ?? spot.app)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            } trailing: {
+                Text(PickUpPolicy.awayText(Date().timeIntervalSince(spot.left)))
+                    .foregroundStyle(NotchColor.blue)
+            }
+            .help("You were here before your break. Click to carry on.")
             .accessibilityElement(children: .combine)
         case .shortcut(let name, let succeeded):
             AlertRow(cameraGap: cameraGap) {
