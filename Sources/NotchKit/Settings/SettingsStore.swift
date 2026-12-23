@@ -144,6 +144,12 @@ public final class SettingsStore {
     public var chargingAlertsEnabled: Bool { didSet { defaults.set(chargingAlertsEnabled, forKey: Key.charging) } }
     public var lowBatteryAlertsEnabled: Bool { didSet { defaults.set(lowBatteryAlertsEnabled, forKey: Key.lowBattery) } }
     public var headphoneAlertsEnabled: Bool { didSet { defaults.set(headphoneAlertsEnabled, forKey: Key.headphones) } }
+    /// Say when the internet drops and when it's back.
+    public var networkAlertsEnabled: Bool { didSet { defaults.set(networkAlertsEnabled, forKey: Key.network) } }
+    /// Suggest resting your eyes after this many minutes at the Mac; 0 is never.
+    public var breakNudgeMinutes: Int { didSet { defaults.set(breakNudgeMinutes, forKey: Key.breakNudge) } }
+    /// Apps kept hidden during a focus session (bundle identifiers).
+    public var focusHiddenApps: [String] { didSet { defaults.set(focusHiddenApps, forKey: Key.focusHiddenApps) } }
     /// After a break (lock, sleep or a call), offer the app and document you were in.
     public var pickUpEnabled: Bool { didSet { defaults.set(pickUpEnabled, forKey: Key.pickUp) } }
     public var trayEnabled: Bool { didSet { defaults.set(trayEnabled, forKey: Key.tray) } }
@@ -241,6 +247,7 @@ public final class SettingsStore {
     public static let defaultFeatureShortcuts = FeatureShortcutSelection.defaultItems
     public static let focusChoices = [15, 25, 45, 50, 60]
     public static let breakChoices = [5, 10, 15]
+    public static let breakNudgeChoices = [0, 20, 30, 45, 60]
 
     /// Whether the user has explicitly customized their shortcuts. When false, the default shortcuts
     /// matching earlier versions (Files and Clipboard) are preserved.
@@ -328,6 +335,10 @@ public final class SettingsStore {
         lowBatteryAlertsEnabled = defaults.object(forKey: Key.lowBattery) as? Bool ?? true
         // Off by default: macOS shows its own banner; ours adds the battery level.
         headphoneAlertsEnabled = defaults.object(forKey: Key.headphones) as? Bool ?? false
+        networkAlertsEnabled = defaults.object(forKey: Key.network) as? Bool ?? true
+        let nudge = defaults.object(forKey: Key.breakNudge) as? Int ?? 0
+        breakNudgeMinutes = Self.breakNudgeChoices.contains(nudge) ? nudge : 0
+        focusHiddenApps = defaults.stringArray(forKey: Key.focusHiddenApps) ?? []
         pickUpEnabled = defaults.object(forKey: Key.pickUp) as? Bool ?? true
         hasShownWelcome = defaults.bool(forKey: Key.welcome)
         trayEnabled = defaults.object(forKey: Key.tray) as? Bool ?? true
@@ -495,6 +506,9 @@ public final class SettingsStore {
         static let charging = "alert.charging"
         static let lowBattery = "alert.lowBattery"
         static let headphones = "alert.headphones"
+        static let network = "alert.network"
+        static let breakNudge = "alert.breakNudge"
+        static let focusHiddenApps = "timer.hiddenApps"
         static let linger = "nowPlaying.pausedLinger"
         static let welcome = "app.hasShownWelcome"
         static let tray = "home.tray"

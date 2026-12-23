@@ -93,7 +93,7 @@ struct NowPlayingExpandedView: View {
                 .padding(.top, 4 * s)
             }
         }
-        .animation(.smooth(duration: 0.3), value: model.showsLyricsPage)
+        .animation(.smooth(duration: 0.3).gentle, value: model.showsLyricsPage)
         .padding(.horizontal, 22 * s)
         .frame(maxHeight: .infinity)
     }
@@ -267,7 +267,7 @@ struct ScrubBar: View {
                         onScrub(min(max(value.location.x / width, 0), 1), true)
                     }
             )
-            .animation(.spring(duration: 0.25, bounce: 0.3), value: isDragging)
+            .animation(.spring(duration: 0.25, bounce: 0.3).gentle, value: isDragging)
         }
         .frame(height: 14 * s)
         .accessibilityElement()
@@ -373,10 +373,10 @@ private struct MediaSourceSwitcher: View {
                 name: service.appName ?? String(localized: "Now Playing"),
                 icon: service.appIcon,
                 isSelected: service.selectedSourceID == nil
-            ) { withAnimation(.spring(duration: 0.3, bounce: 0.15)) { service.selectedSourceID = nil } }
+            ) { withAnimation(.spring(duration: 0.3, bounce: 0.15).gentle) { service.selectedSourceID = nil } }
             ForEach(service.otherSources) { source in
                 SourceButton(name: source.name, icon: source.icon, isSelected: service.selectedSourceID == source.id) {
-                    withAnimation(.spring(duration: 0.3, bounce: 0.15)) { service.selectedSourceID = source.id }
+                    withAnimation(.spring(duration: 0.3, bounce: 0.15).gentle) { service.selectedSourceID = source.id }
                 }
             }
         }

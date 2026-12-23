@@ -67,6 +67,14 @@ public enum IslandAlert: Equatable, Sendable {
     case agentFinished(agent: String, project: String)
     /// You're back after a break: what you were doing, one click from carrying on.
     case pickUp(PickUpSpot)
+    /// The internet went away, or came back.
+    case network(online: Bool)
+    /// Time to look at something far away for a moment.
+    case restEyes
+    /// An app you chose was hidden during a focus session.
+    case hiddenApp(name: String, id: String)
+    /// The keyboard is locked so it can be wiped.
+    case cleaning(until: Date)
 
     /// What VoiceOver says when the alert appears; nil for volume and brightness, which the
     /// system already speaks.
@@ -85,6 +93,10 @@ public enum IslandAlert: Equatable, Sendable {
         case .agentRequest(let request): String(localized: "Permission request: \(request.title)")
         case .agentFinished(let agent, let project): String(localized: "\(agent) finished in \(project)")
         case .pickUp(let spot): String(localized: "You were in \(spot.app). Click to carry on.")
+        case .network(let online): online ? String(localized: "Back online") : String(localized: "No internet")
+        case .restEyes: String(localized: "Rest your eyes. Look far away for 20 seconds.")
+        case .hiddenApp(let name, _): String(localized: "\(name) is hidden until your focus session ends")
+        case .cleaning: String(localized: "Keyboard locked for a minute. Click Unlock to stop.")
         }
     }
 
@@ -107,6 +119,10 @@ public enum IslandAlert: Equatable, Sendable {
         case agent
         case agentFinished
         case pickUp
+        case network
+        case restEyes
+        case hiddenApp
+        case cleaning
     }
 
     public var kind: Kind {
@@ -123,6 +139,10 @@ public enum IslandAlert: Equatable, Sendable {
         case .agentRequest: .agent
         case .agentFinished: .agentFinished
         case .pickUp: .pickUp
+        case .network: .network
+        case .restEyes: .restEyes
+        case .hiddenApp: .hiddenApp
+        case .cleaning: .cleaning
         }
     }
 
@@ -144,6 +164,10 @@ public enum IslandAlert: Equatable, Sendable {
         case .agentRequest: 125
         case .agentFinished: 4
         case .pickUp: 8
+        case .network: 4
+        case .restEyes: 20
+        case .hiddenApp: 5
+        case .cleaning: KeyboardLock.duration
         }
     }
 
@@ -155,7 +179,7 @@ public enum IslandAlert: Equatable, Sendable {
     /// Opens the notch fully, with buttons, instead of a short pill.
     public var usesExpandedLayout: Bool {
         switch self {
-        case .timerFinished, .agentRequest: true
+        case .timerFinished, .agentRequest, .cleaning: true
         default: false
         }
     }
@@ -197,6 +221,8 @@ public enum HomeTab: String, CaseIterable, Sendable, Codable, Hashable {
     case studio
     /// What your Mac is playing, drawn large, in a style you pick.
     case visualizer
+    /// Each app playing sound, with its own volume.
+    case appVolume
     /// The grid of everything the notch can do. Its Edit button picks the shortcuts beside Home.
     case launcher
 

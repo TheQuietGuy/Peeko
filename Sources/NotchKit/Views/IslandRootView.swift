@@ -198,7 +198,7 @@ struct IslandContentLayer: View {
             if let neon {
                 NeonTube(shape: pillShape, color: neon, lit: layout.brutalEdge, scale: layout.contentScale, hangs: layout.pill.minY < 1,
                          celebrating: isCelebration)
-                    .animation(.smooth(duration: 0.6), value: neon)
+                    .animation(.smooth(duration: 0.6).gentle, value: neon)
             }
         }
         .overlay {
@@ -372,6 +372,7 @@ struct NotchContent: View {
                 case .prompter: PrompterPanelBody(model: model)
                 case .studio: StudioPanelBody(model: model)
                 case .visualizer: VisualizerPanelBody(model: model)
+                case .appVolume: AppVolumePanelBody(model: model)
                 case .launcher: LauncherBody(model: model)
                 }
             }
@@ -411,7 +412,9 @@ struct IslandContextMenu: View {
             Divider()
         }
         Button("Open Home") { model.showTab(.home) }
-        Button("All Features") { model.showTab(.launcher) }
+        Menu("Tools") {
+            ForEach(model.launcherItems) { item in Button(item.title) { model.open(item) } }
+        }
         Button(model.keepAwake.isOn ? "Stop Keeping Awake" : "Keep Mac Awake") { model.keepAwake.toggle() }
         Button("Settings…") { model.onOpenSettings?() }
         Button("Quit Peeko") { NSApp.terminate(nil) }

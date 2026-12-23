@@ -12,7 +12,7 @@ public enum TrayActions {
 
     /// PDFs and images: what Merge PDF can use.
     public static func canMerge(_ url: URL) -> Bool {
-        url.isFileURL && (url.pathExtension.lowercased() == "pdf" || FileConverter.isConvertible(url: url))
+        url.isFileURL && [.pdf, .image].contains(FileConverter.kind(of: url))
     }
 
     /// Compresses the files into one archive, like Finder's Compress: one item keeps its full name
@@ -23,22 +23,22 @@ public enum TrayActions {
         let folder = outputFolder(for: first, fileManager: fileManager)
         if files.count == 1 {
             let target = unique(in: folder, name: first.lastPathComponent, extension: "zip", fileManager: fileManager)
-            try ditto([first.path, target.path])
+            try ditto(Self.archive + [first.path, target.path])
             return target
         }
         // Several files, maybe from different folders: gather them (as clones, which take no
         // space on APFS) under one folder, then compress that.
         let staging = fileManager.temporaryDirectory.appendingPathComponent("DynamicLedge-Zip-" + UUID().uuidString)
-        let archive = staging.appendingPathComponent("Archive", isDirectory: true)
+        let staged = staging.appendingPathComponent("Archive", isDirectory: true)
         defer { try? fileManager.removeItem(at: staging) }
-        try fileManager.createDirectory(at: archive, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: staged, withIntermediateDirectories: true)
         for file in files {
             let name = file.lastPathComponent
-            let copy = unique(in: archive, name: (name as NSString).deletingPathExtension, extension: file.pathExtension, fileManager: fileManager)
+            let copy = unique(in: staged, name: (name as NSString).deletingPathExtension, extension: file.pathExtension, fileManager: fileManager)
             try fileManager.copyItem(at: file, to: copy)
         }
         let target = unique(in: folder, name: "Archive", extension: "zip", fileManager: fileManager)
-        try ditto([archive.path, target.path])
+        try ditto(Self.archive + [staged.path, target.path])
         return target
     }
 
@@ -49,13 +49,15 @@ public enum TrayActions {
         let merged = PDFDocument()
         for file in files {
             if file.pathExtension.lowercased() == "pdf" {
-                guard let document = PDFDocument(url: file), !document.isLocked else { continue }
+                guard let document = PDFDocument(url: file) else { throw FileToolError("\(file.lastPathComponent) couldn't be read.") }
+                guard !document.isLocked else { throw FileToolError("\(file.lastPathComponent) has a password. Use Remove Password first.") }
                 for index in 0..<document.pageCount {
                     if let page = document.page(at: index)?.copy() as? PDFPage {
                         merged.insert(page, at: merged.pageCount)
                     }
                 }
-            } else if let image = NSImage(contentsOf: file), let page = PDFPage(image: image) {
+            } else {
+                guard let page = page(of: file) else { throw FileToolError("\(file.lastPathComponent) couldn't be read.") }
                 merged.insert(page, at: merged.pageCount)
             }
         }
@@ -63,6 +65,15 @@ public enum TrayActions {
         let target = unique(in: outputFolder(for: first, fileManager: fileManager), name: "Merged", extension: "pdf", fileManager: fileManager)
         guard merged.write(to: target) else { throw Failure.failed }
         return target
+    }
+
+    /// A picture as a PDF page of its own shape, no longer than a sheet of paper: at one point a
+    /// pixel, a phone photo would be a page over a metre tall.
+    static func page(of file: URL) -> PDFPage? {
+        guard let image = NSImage(contentsOf: file), image.size.width > 0, image.size.height > 0 else { return nil }
+        let scale = min(1, 842 / max(image.size.width, image.size.height))
+        let box = CGRect(x: 0, y: 0, width: image.size.width * scale, height: image.size.height * scale)
+        return PDFPage(image: image, options: [.mediaBox: NSValue(rect: box)])
     }
 
     /// The file's own folder, or Downloads when that can't be written.
@@ -73,7 +84,7 @@ public enum TrayActions {
     }
 
     /// `name.ext`, or `name 2.ext` and so on if that's taken, as Finder names copies.
-    static func unique(in folder: URL, name: String, extension ext: String, fileManager: FileManager) -> URL {
+    static func unique(in folder: URL, name: String, extension ext: String, fileManager: FileManager = .default) -> URL {
         func url(_ base: String) -> URL {
             let file = folder.appendingPathComponent(base)
             return ext.isEmpty ? file : file.appendingPathExtension(ext)
@@ -87,11 +98,16 @@ public enum TrayActions {
         return candidate
     }
 
-    /// Compresses with the same tool Finder uses, keeping the top folder's name.
-    private static func ditto(_ paths: [String]) throws {
+    /// Compresses, keeping the top folder's name.
+    private static let archive = ["-c", "-k", "--sequesterRsrc", "--keepParent"]
+
+    /// The same zip tool Finder uses.
+    static func ditto(_ arguments: [String]) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        process.arguments = ["-c", "-k", "--sequesterRsrc", "--keepParent"] + paths
+        process.arguments = arguments
+        // An archive with a password asks for it: with nobody to answer, it fails instead of waiting.
+        process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try process.run()

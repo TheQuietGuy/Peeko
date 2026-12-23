@@ -32,7 +32,7 @@ struct IslandSurface: View, Animatable {
         .compositingGroup()
         // Brutal has its own hard shadow; a soft one under it would blur the look.
         .shadow(color: brutal ? .clear : glowColor, radius: songColor == nil ? 18 : 14, y: songColor == nil ? 8 : 3)
-        .animation(.smooth(duration: 0.6), value: songColor)
+        .animation(.smooth(duration: 0.6).gentle, value: songColor)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

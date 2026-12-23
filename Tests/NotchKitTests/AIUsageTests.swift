@@ -103,7 +103,7 @@ struct AIUsageServiceTests {
         #expect(firstAttempt == secondAttempt, "Immediate manual refresh must be throttled by cooldown")
     }
 
-    @Test func minimumRemainingPercentAggregatesAcrossProviders() {
+    @Test func savedUsageComesBack() {
         let defaults = makeDefaults()
 
         let w1 = AIUsageWindow(name: "W1", usedPercent: 40, sourceDescription: "A") // 60% rem
@@ -116,7 +116,7 @@ struct AIUsageServiceTests {
         let restored = AIUsageService(defaults: defaults)
 
         #expect(restored.hasData)
-        #expect(restored.minimumRemainingPercent == 15.0)
+        #expect(restored.usages[.codex]?.windows.first?.remainingPercent == 15)
     }
 }
 

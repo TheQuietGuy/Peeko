@@ -37,7 +37,12 @@ Shandilya and Pritam Biswas, and keeps everything it does. New in Peeko:
 - **A typeface per theme**: SF Pro, Rounded, Expanded, Mono and Condensed
 - **Neon Runner** (⌃⌥Q), a one-button game, and a **Teleprompter** (⌃⌥V) that scrolls your Notes
 - **Focus extras**: brown or pink noise, a flower that grows through each Pomodoro, a shareable weekly focus card and badges, and confetti when things finish
-- **Pip reads the room**: sweats when the Mac runs hot, sleepy on low battery
+- **Pip reads the room**: nineteen faces, from a sweat when the Mac runs hot to hearts when you pet it
+- **Hide While Focusing**: apps you pick stay hidden during a focus session
+- **Rest your eyes**: a nudge that waits for a pause in your typing (off until you turn it on)
+- **Clean Keyboard** (⌃⌥4): locks the keyboard for up to a minute while you wipe it
+- **App Volume** (⌃⌥5): turn one app down or mute it (macOS 14.4 or later)
+- **Export and import settings** (Settings › General › Backup)
 - **Stats** as its own tab beside Home: CPU per core, GPU, memory breakdown, battery health and power, network with history, the busiest apps
 - **Clipboard** keeps 20, 50 or 100 copies
 - **Headphone battery** when AirPods connect (Settings › Activities & Alerts)
@@ -57,7 +62,7 @@ BUNDLE_ID=com.sarhan.Perch Scripts/build-app.sh   # → build/Peeko.app
 - Timers, counting down beside the camera
 - Calls (FaceTime, Zoom, Meet, Teams, WhatsApp…) with mute and Hang Up
 - Your next meeting, with a heads-up 5 minutes before
-- Charging, low battery, volume and brightness
+- Charging, low battery, volume and brightness, and the internet dropping
 - Downloads finishing (if you turn it on)
 - Allow or Deny Claude Code, Codex, Copilot CLI, Antigravity and Cursor, and a heads-up when
   they finish (if you turn it on)
@@ -65,11 +70,12 @@ BUNDLE_ID=com.sarhan.Perch Scripts/build-app.sh   # → build/Peeko.app
 **When you click it:**
 - **Home** with what's live, your next event, quick timers and Shortcuts
 - **Tray** for files you need again soon. Drop them on the notch, drag them out later, or AirDrop
-  them. Zip them, merge PDFs and images into one PDF, or convert an image to another format
+  them. Click a file's wand to convert, compress, trim, merge, split,
+  watermark or zip it, and more, all on your Mac
 - **Clipboard** with the last 20 things you copied, and the text from images you copy (if you turn it on)
 - **Notes**, a little scratchpad
 - **Mirror** to check your camera before a call
-- Calendar, reminders, stopwatch, Stats and Keep Awake behind the grid button
+- Calendar, reminders, stopwatch, Stats and Keep Awake under **Tools**
 
 Make it small, medium or large, black or **Glass**, springy or calm, or stretch Home across the
 top with **Elongated**. No notch on your Mac or second screen? You still get one, or a floating **Pill**.
@@ -95,18 +101,18 @@ You need a Mac with macOS 14 (Sonoma) or newer and **Xcode 16 or newer** (free o
 Sign it with one certificate every time (`SIGN_IDENTITY="Perch Local Signing"`, made once on your Mac), or macOS forgets permissions such as Accessibility after each rebuild.
 
 **Permissions** are asked only when you first use the feature that needs them: Calendar
-(Connect in Home), Reminders, Camera (Mirror), Accessibility (Hang Up, dragging a window into
-Files) and System Audio (Live music bars). Say no and everything else keeps working.
+(Connect in Home), Reminders, Camera (Mirror), Accessibility (Hang Up, Clean Keyboard, dragging a
+window into Files) and System Audio (Live music bars, App Volume). Say no and everything else keeps working.
 
 ## Use it
 
 - **Click the notch** (or Pip) to open it. Move away, click anywhere else, or press **Esc** to close it.
-- The **bar at the top** has Home, your shortcuts and what's open. **Grid** (top right) has everything.
-- **⌃⌥ + a letter** opens a feature from anywhere (shown on each grid tile; ⌃⌥H is Weather).
+- The **bar at the top** has Home, your shortcuts and what's open. **Tools** (top right) has everything by name;
+  **Edit** there picks your shortcuts.
 - **Customise Home** in Settings › Home & Widgets › Home Page.
-- **Grid button** (top right) opens everything else.
-- **Drag files** onto the notch to drop them in Tray or AirDrop.
-- **Right-click** the notch for quick controls.
+- **Drag files** onto the notch to drop them in Tray or AirDrop. In the Tray, pick what to do with them.
+- **Right-click** the notch for quick controls and the same list of tools.
+- Prefer keys? **⌃⌥ + a letter** opens a tool from anywhere (point at a tile to see its key).
 - **Settings:** click the capsule icon in the menu bar, then **Settings…**
 
 Nothing showing? That's normal. It stays hidden until there's something to show. Hover over the

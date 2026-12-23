@@ -101,6 +101,23 @@ struct TrayPinTests {
         #expect(reopened.items.first?.isPinned == true)
     }
 
+    @Test func aPinnedFileRenamedWhilePeekoRunsIsFollowed() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("NotchTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("a.txt"), other = folder.appendingPathComponent("b.txt")
+        try Data("a".utf8).write(to: file)
+        try Data("b".utf8).write(to: other)
+        let tray = TrayStore(folder: folder, defaults: isolatedDefaults())
+        tray.add([file, other])
+        try tray.togglePin(#require(tray.items.first { $0.name == "a.txt" }?.id))
+        try FileManager.default.moveItem(at: file, to: folder.appendingPathComponent("a2.txt"))
+        try FileManager.default.moveItem(at: other, to: folder.appendingPathComponent("b2.txt"))
+        tray.pruneMissing()
+        #expect(tray.items.map(\.name) == ["a2.txt"], "the pinned one is followed, the loose one goes")
+        #expect(tray.items.first?.isPinned == true)
+    }
+
     @Test func aPinnedFileThatsGoneIsDropped() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("NotchTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

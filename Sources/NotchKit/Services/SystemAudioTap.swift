@@ -1,3 +1,4 @@
+import Accelerate
 import AudioToolbox
 import CoreAudio
 import Foundation
@@ -139,6 +140,7 @@ final class SystemAudioTap: @unchecked Sendable {
         let channelCount = buffers.reduce(0) { $0 + max(Int($1.mNumberChannels), 1) }
         guard channelCount > 0, let first = buffers.first else { return }
         let frames = Int(first.mDataByteSize) / (MemoryLayout<Float>.size * max(Int(first.mNumberChannels), 1))
+        guard frames > 0 else { return }
         let start = samples.count
         samples.append(contentsOf: repeatElement(0, count: frames))
         for buffer in buffers {
@@ -146,12 +148,16 @@ final class SystemAudioTap: @unchecked Sendable {
             let channels = max(Int(buffer.mNumberChannels), 1)
             let floats = data.assumingMemoryBound(to: Float.self)
             let available = min(frames, Int(buffer.mDataByteSize) / (MemoryLayout<Float>.size * channels))
-            for frame in 0..<available {
-                for channel in 0..<channels { samples[start + frame] += floats[frame * channels + channel] }
+            samples.withUnsafeMutableBufferPointer { mono in
+                let mix = mono.baseAddress! + start
+                for channel in 0..<channels { vDSP_vadd(mix, 1, floats + channel, channels, mix, 1, vDSP_Length(available)) }
             }
         }
-        let scale = 1 / Float(channelCount)
-        for index in start..<samples.count { samples[index] *= scale }
+        var scale = 1 / Float(channelCount)
+        samples.withUnsafeMutableBufferPointer { mono in
+            let mix = mono.baseAddress! + start
+            vDSP_vsmul(mix, 1, &scale, mix, 1, vDSP_Length(frames))
+        }
         if samples.count > Self.windowSize * 2 {
             samples.removeFirst(samples.count - Self.windowSize)
         }
@@ -177,7 +183,7 @@ final class SystemAudioTap: @unchecked Sendable {
         return status == noErr && object != kAudioObjectUnknown ? object : nil
     }
 
-    private static func format(of tap: AudioObjectID) -> AudioStreamBasicDescription? {
+    static func format(of tap: AudioObjectID) -> AudioStreamBasicDescription? {
         var format = AudioStreamBasicDescription()
         var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
         var address = AudioHW.address(kAudioTapPropertyFormat)

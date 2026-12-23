@@ -59,7 +59,7 @@ struct VisualizerPanelBody: View {
                 .accessibilityLabel(Text("Source"))
                 HStack(spacing: 1 * s) {
                     ForEach(VisualizerStyle.allCases, id: \.self) { option in
-                        Button { withAnimation(.snappy(duration: 0.2)) { style = option } } label: {
+                        Button { withAnimation(.snappy(duration: 0.2).gentle) { style = option } } label: {
                             Image(systemName: option.symbol)
                                 .notchFont(10 * s, weight: .semibold)
                                 .foregroundStyle(style == option ? .white : NotchColor.secondaryText)

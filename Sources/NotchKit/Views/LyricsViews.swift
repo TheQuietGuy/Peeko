@@ -325,7 +325,7 @@ private struct Interlude: View {
                 }
             }
             .scaleEffect(isCurrent ? 1 : 0.85, anchor: .leading)
-            .animation(.smooth(duration: 0.3), value: passed)
+            .animation(.smooth(duration: 0.3).gentle, value: passed)
         }
         .accessibilityLabel(Text("Instrumental"))
     }

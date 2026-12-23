@@ -16,7 +16,7 @@ struct StudioPanelBody: View {
             HStack(spacing: 2 * s) {
                 ForEach(StudioMode.allCases, id: \.self) { mode in
                     ModeTab(title: LocalizedStringKey(mode.title), isSelected: model.studioMode == mode, tint: Self.tint) {
-                        withAnimation(.spring(duration: 0.3, bounce: 0.2)) { model.studioMode = mode }
+                        withAnimation(.spring(duration: 0.3, bounce: 0.2).gentle) { model.studioMode = mode }
                     }
                 }
                 Spacer(minLength: 6 * s)
@@ -394,7 +394,7 @@ private struct TunerBody: View {
                         .frame(width: 4 * s, height: 40 * s)
                         .offset(x: box.size.width / 2 * CGFloat(max(-50, min(50, cents)) / 50))
                         .opacity(tuner.reading == nil ? 0 : 1)
-                        .animation(.spring(duration: 0.25), value: cents)
+                        .animation(.spring(duration: 0.25).gentle, value: cents)
                 }
                 .frame(width: box.size.width, height: box.size.height)
             }
@@ -428,7 +428,7 @@ private struct MetronomeBody: View {
                 Text("\(Int(studio.settings.bpm))")
                     .numeral(size: 46 * s, weight: .semibold)
                     .contentTransition(.numericText())
-                    .animation(.snappy(duration: 0.15), value: studio.settings.bpm)
+                    .animation(.snappy(duration: 0.15).gentle, value: studio.settings.bpm)
                 Text("beats per minute").notchFont(11 * s, weight: .medium).foregroundStyle(NotchColor.secondaryText)
             }
             .frame(width: 150 * s)

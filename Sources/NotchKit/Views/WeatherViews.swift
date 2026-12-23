@@ -135,7 +135,7 @@ struct WeatherForecastView: View {
                         .transition(.opacity.combined(with: .move(edge: .trailing)))
                     WeatherDetails(forecast: forecast, day: day)
                 }
-                .animation(.smooth(duration: 0.3), value: picked)
+                .animation(.smooth(duration: 0.3).gentle, value: picked)
             }
             .frame(height: 112 * s)
             WeatherWeek(forecast: forecast, picked: day?.date) { date in

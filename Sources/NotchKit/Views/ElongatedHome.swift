@@ -29,7 +29,7 @@ struct ElongatedHomeBody: View {
                 }
             }
             .scrollTargetLayout()
-            .animation(.smooth(duration: 0.3), value: widgets)
+            .animation(.smooth(duration: 0.3).gentle, value: widgets)
         }
         .scrollIndicators(.never)
         // Settles on a widget's edge instead of stopping halfway through one.
@@ -205,7 +205,7 @@ private struct MirrorWidget: View {
         let diameter = 84 * s
         Button {
             switch model.camera.state {
-            case .granted: withAnimation(.smooth(duration: 0.3)) { isOn.toggle() }
+            case .granted: withAnimation(.smooth(duration: 0.3).gentle) { isOn.toggle() }
             case .notAsked: model.camera.request()
             case .denied: model.camera.openPrivacySettings()
             case .noCamera: break
@@ -265,7 +265,7 @@ private struct CalendarWidget: View {
                 .help("Open the month")
                 VStack(alignment: .leading, spacing: 8 * s) {
                     DayStrip(today: context.date, selected: day, events: calendar.events) { picked in
-                        withAnimation(.snappy(duration: 0.25)) {
+                        withAnimation(.snappy(duration: 0.25).gentle) {
                             selected = Calendar.current.isDate(picked, inSameDayAs: context.date) ? nil : picked
                         }
                     }
@@ -314,7 +314,7 @@ private struct DayStrip: View {
                     ForEach(days, id: \.self) { day in
                         let isSelected = calendar.isDate(day, inSameDayAs: selected)
                         Button {
-                            withAnimation(.smooth(duration: 0.4)) { centered = day }
+                            withAnimation(.smooth(duration: 0.4).gentle) { centered = day }
                         } label: {
                             DayFace(
                                 day: day,
@@ -357,7 +357,7 @@ private struct DayStrip: View {
         .onChange(of: selected) { _, day in
             let day = calendar.startOfDay(for: day)
             if centered.map({ !calendar.isDate($0, inSameDayAs: day) }) ?? true {
-                withAnimation(.smooth(duration: 0.4)) { centered = day }
+                withAnimation(.smooth(duration: 0.4).gentle) { centered = day }
             }
         }
     }
@@ -385,7 +385,7 @@ private struct DayFace: View {
                 .fill(isToday && !isSelected ? NotchColor.blue : (hasEvents && !isSelected ? Color.white.opacity(0.45) : .clear))
                 .frame(width: 3 * s, height: 3 * s)
         }
-        .animation(.smooth(duration: 0.25), value: isSelected)
+        .animation(.smooth(duration: 0.25).gentle, value: isSelected)
     }
 }
 
@@ -453,7 +453,7 @@ struct JoinButtonStyle: ButtonStyle {
             .frame(height: 22 * scale)
             .background(Capsule().fill(NotchColor.blue.opacity(configuration.isPressed ? 0.7 : 1)))
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .animation(.spring(duration: 0.2, bounce: 0.3), value: configuration.isPressed)
+            .animation(.spring(duration: 0.2, bounce: 0.3).gentle, value: configuration.isPressed)
     }
 }
 
@@ -602,7 +602,7 @@ private struct Wheel: View {
             if let new, new != value { value = new }
         }
         .onChange(of: value) { _, new in
-            if position != new { withAnimation(.smooth(duration: 0.4)) { position = new } }
+            if position != new { withAnimation(.smooth(duration: 0.4).gentle) { position = new } }
         }
         .accessibilityElement()
         .accessibilityLabel(Text("\(value) \(unit)"))
@@ -637,8 +637,8 @@ private struct TodosWidget: View {
                     .foregroundStyle(.white)
                     .focused($isTyping)
                     .onSubmit {
-                        withAnimation(.snappy(duration: 0.3)) { todos.add(draft) }
-                        draft = ""
+                        // A full list keeps what you typed, so you can tick something off first.
+                        if withAnimation(.snappy(duration: 0.3).gentle, { todos.add(draft) }) { draft = "" } else { NSSound.beep() }
                     }
                     .onKeyPress(.escape) {
                         model.collapse()
@@ -653,10 +653,10 @@ private struct TodosWidget: View {
                 VStack(alignment: .leading, spacing: 3 * s) {
                     ForEach(todos.ordered) { item in
                         TodoRow(item: item) {
-                            withAnimation(.snappy(duration: 0.3)) { todos.toggle(item.id) }
+                            withAnimation(.snappy(duration: 0.3).gentle) { todos.toggle(item.id) }
                             Haptics.perform(enabled: model.settings.hapticsEnabled)
                         } remove: {
-                            withAnimation(.snappy(duration: 0.3)) { todos.remove(item.id) }
+                            withAnimation(.snappy(duration: 0.3).gentle) { todos.remove(item.id) }
                         }
                         .transition(.opacity.combined(with: .move(edge: .top)))
                     }
@@ -683,6 +683,7 @@ private struct TodoRow: View {
                     .notchFont(13 * s)
                     .foregroundStyle(item.isDone ? NotchColor.blue : NotchColor.secondaryText)
                     .contentTransition(.symbolEffect(.replace))
+                    .symbolEffect(.bounce, value: item.isDone)
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel(Text(item.isDone ? "Mark \(item.title) as not done" : "Complete \(item.title)"))

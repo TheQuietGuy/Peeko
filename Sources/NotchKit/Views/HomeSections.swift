@@ -124,7 +124,7 @@ struct StandardHomeBody: View {
                     .foregroundStyle(NotchColor.secondaryText)
             }
         }
-        .animation(.spring(duration: 0.35, bounce: 0.15), value: sections)
+        .animation(.spring(duration: 0.35, bounce: 0.15).gentle, value: sections)
     }
 
     @ViewBuilder

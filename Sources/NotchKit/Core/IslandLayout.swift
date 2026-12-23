@@ -249,7 +249,7 @@ public struct LayoutEngine: Equatable, Sendable {
     /// Volume and brightness use a slimmer shape than other alerts.
     private func alertBodySize(for alert: IslandAlert) -> CGSize {
         switch alert {
-        case .upcomingEvent, .shortcut, .download, .agentFinished, .pickUp:
+        case .upcomingEvent, .shortcut, .download, .agentFinished, .pickUp, .hiddenApp, .restEyes:
             // Names need room beside the camera.
             CGSize(width: notch.width + 2 * max(earWidth, (IslandMetrics.namedAlertEarWidth * scale).rounded()), height: compactHeight + (6 * scale).rounded())
         case .level:
@@ -382,7 +382,7 @@ public struct LayoutEngine: Equatable, Sendable {
         case .nook(.clipboard):
             IslandMetrics.Nook.body + IslandMetrics.Nook.bodyTopInset + (home.hasClipboardSearch ? IslandMetrics.Nook.searchBar : 0)
         case .nook: IslandMetrics.Nook.body + IslandMetrics.Nook.bodyTopInset
-        case .alert(.timerFinished): IslandMetrics.ContentHeight.timerFinished
+        case .alert(.timerFinished), .alert(.cleaning): IslandMetrics.ContentHeight.timerFinished
         case .alert(.agentRequest(let request)):
             IslandMetrics.ContentHeight.agentRequest(lines: request.reviewLineCount(charactersPerLine: agentCharactersPerLine))
         case .drop: IslandMetrics.ContentHeight.drop

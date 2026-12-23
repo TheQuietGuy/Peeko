@@ -93,10 +93,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         awake.state = model.keepAwake.isOn ? .on : .off
         menu.addItem(awake)
         menu.addItem(action("Open Notch") { [weak self] in self?.model.expand(.home) })
-        menu.addItem(action("Stats") { [weak self] in self?.model.open(.stats) })
-        if !model.settings.weatherEnabled {
-            menu.addItem(action("Weather") { [weak self] in self?.model.open(.weather) })
+        // Every tool by name, for anyone who'd rather not learn the notch or its keys.
+        let tools = NSMenuItem(title: "Tools", action: nil, keyEquivalent: "")
+        let toolMenu = NSMenu()
+        for tool in model.launcherItems {
+            let entry = action(tool.title) { [weak self] in self?.model.open(tool) }
+            entry.image = NSImage(systemSymbolName: tool.symbolName, accessibilityDescription: nil)
+            entry.state = model.isLive(tool) ? .on : .off
+            toolMenu.addItem(entry)
         }
+        tools.submenu = toolMenu
+        menu.addItem(tools)
         let pip = action("Show Pip") { [weak self] in self?.model.settings.appearance.companion.toggle() }
         pip.state = model.settings.appearance.companion ? .on : .off
         menu.addItem(pip)

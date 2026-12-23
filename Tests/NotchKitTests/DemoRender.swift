@@ -229,12 +229,43 @@ struct DemoRender {
             _ = model.clipboard.history.add(text, appName: app)
         }
         model.showTab(.clipboard); try await shot("11-clipboard")
+
+        // The tray, its tools, a question and an answer.
+        let samples = folder.appendingPathComponent("samples")
+        try FileManager.default.createDirectory(at: samples, withIntermediateDirectories: true)
+        let files = ["Lecture notes.pdf", "Holiday clip.mov", "Beach photo.jpg"].map { samples.appendingPathComponent($0) }
+        for file in files { try Data("sample".utf8).write(to: file) }
+        model.showTab(.tray); try await shot("20-tray-empty")
+        model.tray.add(files); try await Task.sleep(for: .milliseconds(400)); try await shot("20-tray-files")
+        for (name, file) in zip(["pdf", "video", "image"], files) {
+            model.tray.removeAll(); model.tray.add([file]); try await Task.sleep(for: .milliseconds(300)); try await shot("20-tray-\(name)")
+        }
+        try await shot("20-tray-image-brutal", theme: .brutal)
+        model.tray.removeAll(); model.tray.add(files)
+        for (name, file) in zip(["pdf", "video", "image"], files) {
+            model.toolbox = .init(urls: [file]); try await shot("21-tools-\(name)")
+        }
+        for theme in NotchTheme.allCases where theme != .black {
+            model.toolbox = .init(urls: [files[2]]); try await shot("21-tools-image-\(theme.rawValue)", theme: theme)
+        }
+        model.toolbox = .init(urls: files); try await shot("21-tools-mixed")
+        model.toolbox = .init(urls: [URL(fileURLWithPath: "/tmp/Film.mkv")]); try await shot("21-tools-mkv")
+        model.toolbox = .init(urls: []); try await shot("21-tools-text")
+        for (tool, file) in [(FileTool.convert, files[0]), (.watermark, files[2]), (.trim, files[1]), (.changeSpeed, files[1]), (.resizeImage, files[2]), (.rename, files[2])] {
+            model.toolbox = .init(urls: [file]); model.pick(tool); try await shot("22-form-\(tool.rawValue)")
+        }
+        model.toolbox = .init(urls: []); model.pick(.wordCount)
+        model.tray.run(.wordCount, on: [], values: ["The quick brown fox jumps over the lazy dog."])
+        try await Task.sleep(for: .milliseconds(300)); try await shot("23-result")
+        model.toolbox = nil; model.tray.clearToolResult()
         model.open(.stats)
         try await Task.sleep(for: .seconds(4.2))  // two readings, so there's something to show
         try await shot("12-stats")
 
         // 3.0's new panels.
         model.showTab(.launcher); try await Task.sleep(for: .seconds(1)); try await shot("14-launcher")
+        try await shot("14-launcher-glyph", theme: .glyph); model.settings.appearance.theme = .black
+        model.isEditingShortcuts = true; try await shot("14-launcher-edit"); model.isEditingShortcuts = false
         model.showTab(.arcade); try await shot("15-arcade", theme: .neon)
         model.notes.setText("Hi everyone, thanks for joining. Today: the Neon Fun update, ten new features, and a new look for every theme.")
         model.showTab(.prompter); try await shot("16-prompter", theme: .neon)
@@ -272,5 +303,24 @@ struct DemoRender {
         model.showTab(.weather)
         for theme in NotchTheme.allCases { try await shot("17-numbers-\(theme.rawValue)", theme: theme) }
         model.collapse()
+
+        // 3.3's alerts, and its settings.
+        let cleaning = IslandAlert.cleaning(until: Date().addingTimeInterval(60))
+        for (name, alert) in [("offline", IslandAlert.network(online: false)), ("online", .network(online: true)), ("rest-eyes", .restEyes),
+                              ("hidden-app", .hiddenApp(name: "Messages", id: "com.apple.MobileSMS")), ("cleaning", cleaning)] {
+            model.receive(alert)
+            try await Task.sleep(for: .milliseconds(300))
+            try await shot("24-\(name)")
+            if alert == cleaning {
+                for theme in NotchTheme.allCases where theme != .black { try await shot("24-cleaning-\(theme.rawValue)", theme: theme) }
+            }
+            model.dismissAlert()
+        }
+        model.settings.focusHiddenApps = ["com.apple.MobileSMS"]
+        for (name, view) in [("activities", AnyView(ActivitiesSettingsView(settings: model.settings))),
+                             ("appearance", AnyView(AppearanceSettingsView(settings: model.settings)))] {
+            try await Self.layerPNG(view.frame(width: 640, height: 1200), size: CGSize(width: 640, height: 1200))?
+                .write(to: folder.appendingPathComponent("25-settings-\(name).png"))
+        }
     }
 }

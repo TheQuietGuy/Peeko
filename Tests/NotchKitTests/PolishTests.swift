@@ -516,9 +516,13 @@ struct TodoStoreTests {
 
     @Test func keepsAtMostFifty() {
         let (store, _) = makeStore()
-        for index in 0..<60 { store.add("Task \(index)") }
-        #expect(store.items.count == TodoStore.capacity)
-        #expect(store.items.first?.title == "Task 59")
+        for index in 0..<TodoStore.capacity { #expect(store.add("Task \(index)")) }
+        #expect(!store.add("One more"), "full of open ones: none is thrown away")
+        #expect(store.items.count == TodoStore.capacity && store.items.last?.title == "Task 0")
+        store.toggle(store.items[10].id)
+        #expect(store.add("One more"), "a ticked-off one makes room")
+        #expect(store.items.count == TodoStore.capacity && store.items.first?.title == "One more")
+        #expect(store.openCount == TodoStore.capacity)
     }
 }
 
@@ -560,13 +564,14 @@ struct DropSplitTests {
 @Suite("Grid pages")
 struct GridPageTests {
     @Test func pagesFillBeforeTheNextStarts() {
-        // Two rows of eight a page, so names never truncate; the studio tools start page two.
+        // Two rows of eight a page, so names never truncate; the fun and rare ones are on page two.
         let standard = LauncherItem.allCases.filter { $0 != .aiUsage }
         let pages = LauncherBody.pages(standard)
         #expect(LauncherBody.columns == 8)
         #expect(pages.count == 2)
         #expect(pages[0].count == 16, "the first page is full")
-        #expect(pages[1].first == .studio)
+        #expect(pages[0].first == .files)
+        #expect(pages[1].first == .visualizer)
         #expect(LauncherBody.pages(Array(LauncherItem.allCases.prefix(4))).count == 1)
         #expect(LauncherBody.pages([]).count == 1, "an empty grid still has its page")
     }

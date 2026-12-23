@@ -109,6 +109,8 @@ public final class VoiceMemoRecorder {
         guard recorder == nil else { return }
         guard await MicAccess.request() else { denied = true; return }
         denied = false
+        // A second press while macOS was asking may have started one already.
+        guard recorder == nil else { return }
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let url = folder.appendingPathComponent(Self.fileName(for: Date()))

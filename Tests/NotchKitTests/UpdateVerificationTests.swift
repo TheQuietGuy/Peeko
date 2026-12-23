@@ -122,6 +122,7 @@ struct UpdateSwapTests {
         try FileManager.default.createDirectory(at: staged, withIntermediateDirectories: true)
         try "old".write(to: app.appendingPathComponent("v"), atomically: true, encoding: .utf8)
         try "new".write(to: staged.appendingPathComponent("v"), atomically: true, encoding: .utf8)
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("work"), withIntermediateDirectories: true)
         try prepare(folder)
         defer {
             try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
@@ -129,11 +130,12 @@ struct UpdateSwapTests {
         }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", Updater.swapScript, "sh", "999999", app.path, staged.path, "/usr/bin/true"]
+        process.arguments = ["-c", Updater.swapScript, "sh", "999999", app.path, staged.path, "/usr/bin/true", folder.appendingPathComponent("work").path]
         try process.run()
         process.waitUntilExit()
         return (try? String(contentsOf: app.appendingPathComponent("v"), encoding: .utf8),
-                FileManager.default.fileExists(atPath: app.path + ".old"))
+                FileManager.default.fileExists(atPath: app.path + ".old") || (try? String(contentsOf: app.appendingPathComponent("v"), encoding: .utf8)) == "new"
+                    && FileManager.default.fileExists(atPath: folder.appendingPathComponent("work").path))
     }
 
     @Test func installsTheNewCopy() throws {

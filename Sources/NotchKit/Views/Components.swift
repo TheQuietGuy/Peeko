@@ -237,13 +237,27 @@ struct AppIconView: View {
 }
 
 /// Scales down slightly while pressed, like iOS controls.
+extension Animation {
+    /// This animation, or with Reduce Motion a short ease with no spring to it.
+    @MainActor var gentle: Animation {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .easeOut(duration: 0.15) : self
+    }
+}
+
+extension AnyTransition {
+    /// A short slide from one side with a fade; only the fade with Reduce Motion.
+    @MainActor static func stepIn(_ distance: CGFloat) -> AnyTransition {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .opacity : .offset(x: distance).combined(with: .opacity)
+    }
+}
+
 struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .contentShape(Rectangle())
-            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
             .opacity(configuration.isPressed ? 0.7 : 1)
-            .animation(.spring(duration: 0.2, bounce: 0.4), value: configuration.isPressed)
+            .animation(.spring(duration: 0.2, bounce: 0).gentle, value: configuration.isPressed)
     }
 }
 
@@ -363,7 +377,7 @@ struct ChipButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity)
             .background(Capsule().fill(tint.opacity(configuration.isPressed ? 0.32 : 0.18)))
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(.spring(duration: 0.2, bounce: 0.4), value: configuration.isPressed)
+            .animation(.spring(duration: 0.2, bounce: 0.4).gentle, value: configuration.isPressed)
     }
 }
 
@@ -373,6 +387,7 @@ struct BatteryGlyph: View {
     var isCharging: Bool
     var color: Color
     var width: CGFloat = 27
+    @State private var shown = false
 
     var body: some View {
         let height = width * 0.48
@@ -390,6 +405,9 @@ struct BatteryGlyph: View {
                         .notchFont(height * 0.72, weight: .heavy)
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.5), radius: 0.5)
+                        // One hop as the charger goes in.
+                        .symbolEffect(.bounce, value: shown)
+                        .onAppear { shown = true }
                         .frame(maxWidth: .infinity)
                 }
             }

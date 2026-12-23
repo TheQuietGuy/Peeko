@@ -28,7 +28,7 @@ struct FileConverterTests {
         #expect(FileConverter.isConvertible(url: URL(fileURLWithPath: "/tmp/photo.heic")))
         #expect(FileConverter.isConvertible(url: URL(fileURLWithPath: "/tmp/song.mp3")), "sound converts too")
         #expect(!FileConverter.isConvertible(url: URL(fileURLWithPath: "/tmp/backup.zip")))
-        #expect(!FileConverter.isConvertible(url: URL(fileURLWithPath: "/tmp/doc.pdf")))
+        #expect(FileConverter.isConvertible(url: URL(fileURLWithPath: "/tmp/doc.pdf")), "a PDF becomes Word or text")
 
         let available = FileConverter.availableExportFormats(for: URL(fileURLWithPath: "/tmp/photo.png"))
         #expect(!available.contains(.png))
@@ -60,7 +60,7 @@ struct FileConverterTests {
     @Test func onlyOffersFormatsThisMacCanSave() {
         let png = URL(fileURLWithPath: "/tmp/photo.png")
         #expect(!FileConverter.availableExportFormats(for: png, writable: [.png, .jpeg]).contains(.webp))
-        #expect(FileConverter.availableExportFormats(for: png, writable: [.png, .jpeg]) == [.jpeg])
+        #expect(FileConverter.availableExportFormats(for: png, writable: [.png, .jpeg, .pdf]) == [.jpeg, .pdf])
         #expect(FileConverter.availableExportFormats(for: URL(fileURLWithPath: "/tmp/scan.tif"), writable: [.tiff, .png]) == [.png])
     }
 
@@ -73,8 +73,7 @@ struct FileConverterTests {
 
         let tray = TrayStore(folder: tempDir, defaults: nil)
         tray.add([originalURL])
-        let item = try #require(tray.items.first)
-        tray.convert(item, to: .jpeg)
+        tray.run(.convert, on: tray.files, values: ["JPEG", "85%"])
         let deadline = Date().addingTimeInterval(5)
         while tray.items.count < 2 && Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
 

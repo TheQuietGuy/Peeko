@@ -114,12 +114,15 @@ public final class NowPlayingService {
         soundTask = Task { [weak self] in
             // Polled: Core Audio's "is running output" listener doesn't fire on macOS 15.
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(for: .seconds(2), tolerance: .milliseconds(500))
                 guard let self else { return }
-                if isSoundOnly || info?.isPlaying != true {
-                    checkSoundOnly(playingApps: AudioHW.processesUsingOutput()?.compactMap(\.bundleIdentifier) ?? [],
-                                   inCall: AudioHW.processesUsingInput()?.compactMap(\.bundleIdentifier) ?? [])
-                }
+                // Only worth asking while one of those apps is open and someone can see the notch.
+                guard isSoundOnly || info?.isPlaying != true, CGDisplayIsAsleep(CGMainDisplayID()) == 0,
+                      isSoundOnly || Self.soundOnlyApps.contains(where: { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty })
+                else { continue }
+                let playing = AudioHW.processesUsingOutput()?.compactMap(\.bundleIdentifier) ?? []
+                let heard = playing.contains(where: Self.soundOnlyApps.contains)
+                checkSoundOnly(playingApps: playing, inCall: heard ? AudioHW.processesUsingInput()?.compactMap(\.bundleIdentifier) ?? [] : [])
             }
         }
     }

@@ -52,7 +52,12 @@ enum AppRename {
             try? FileManager.default.removeItem(at: support.appendingPathComponent("Dynamic Notch", isDirectory: true))
         }
         log.notice("Renamed the app to \(newName, privacy: .public); reopening")
-        // Reopen once this copy has quit, the same way an update relaunches.
+        return reopen(target)
+    }
+
+    /// Quits, then opens the app at `target` once this copy has gone, the way an update relaunches.
+    @discardableResult @MainActor
+    static func reopen(_ target: URL) -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$2\"",

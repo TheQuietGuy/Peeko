@@ -210,6 +210,7 @@ public final class IslandWindowController {
             || (model.presentation == .clipboard && model.isSearchingClipboard)
             || (model.presentation == .nook(.weather) && model.weatherNeedsCity)
             || (model.presentation == .nook(.countdowns) && model.isAddingCountdown)
+            || (model.presentation == .tray && model.toolbox?.needsKeyboard == true)
             // The studio plays from the keyboard, Musical Typing style.
             || (model.presentation == .nook(.studio) && model.studioMode.usesKeyboard))
         // The elongated Home has Notes and To-dos inline: the panel may take the keyboard, but
@@ -233,6 +234,7 @@ public final class IslandWindowController {
             _ = model.isSearchingClipboard
             _ = model.presentation == .nook(.weather) && model.weatherNeedsCity
             _ = model.presentation == .nook(.countdowns) && model.isAddingCountdown
+            _ = model.presentation == .tray && model.toolbox?.needsKeyboard == true
             _ = model.presentation == .nook(.studio) && model.studioMode.usesKeyboard
             _ = model.presentation == .home && model.settings.appearance.nookLayout == .elongated
         } onChange: { [weak self] in
@@ -382,7 +384,7 @@ public final class IslandWindowController {
             let consumed = MainActor.assumeIsolated { () -> Bool in
                 guard let self else { return false }
                 if event.type == .scrollWheel {
-                    return self.handleScroll(event)
+                    return self.handleScroll(event) || self.scrollSideways(event)
                 }
                 self.handle(event, isLocal: true)
                 return false
@@ -689,6 +691,35 @@ public final class IslandWindowController {
             }
         }
         return true
+    }
+
+    /// Rows that run sideways (the file tools, clips, countdowns) also move with a mouse wheel,
+    /// which has no other way to reach the end of them. A trackpad (its scrolls have phases) swipes.
+    private func scrollSideways(_ event: NSEvent) -> Bool {
+        guard isActive, model.presentation.homeTab != nil, event.phase == [], event.momentumPhase == [], abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX),
+              let scroll = Self.sidewaysScroller(at: event.locationInWindow, in: event.window) else { return false }
+        Self.scroll(scroll, by: event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 12)
+        return true
+    }
+
+    /// The row under the pointer, unless something in it scrolls up and down itself.
+    static func sidewaysScroller(at point: CGPoint, in window: NSWindow?) -> NSScrollView? {
+        var view = window?.contentView?.hitTest(point)
+        while let current = view {
+            if let scroll = current as? NSScrollView, let content = scroll.documentView {
+                if content.frame.height > scroll.contentSize.height + 1 { return nil }
+                if content.frame.width > scroll.contentSize.width + 1 { return scroll }
+            }
+            view = current.superview
+        }
+        return nil
+    }
+
+    static func scroll(_ scroll: NSScrollView, by delta: CGFloat) {
+        guard let content = scroll.documentView else { return }
+        let end = max(0, content.frame.width - scroll.contentSize.width)
+        scroll.contentView.scroll(to: CGPoint(x: min(end, max(0, scroll.contentView.bounds.minX - delta)), y: scroll.contentView.bounds.minY))
+        scroll.reflectScrolledClipView(scroll.contentView)
     }
 
     /// On an open page a sideways trackpad swipe moves along the strip. Everything else, and

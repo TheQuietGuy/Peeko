@@ -55,7 +55,13 @@ struct NookContainer<Content: View>: View {
                             ActivitySwitcher(model: model, current: current)
                         }
                         UpdatePill(model: model)
-                        LauncherButton(model: model, isOpen: tab == .launcher)
+                        if tab == .launcher {
+                            Button("Edit") { model.isEditingShortcuts = true }
+                                .buttonStyle(StripButtonStyle())
+                                .help("Pick the tools that sit beside Home")
+                        }
+                        // Named wherever there's room: on Home and the tools beside it.
+                        LauncherButton(model: model, isOpen: tab == .launcher, showsName: Self.visiting(tab, model: model) == nil)
                         SettingsButton(model: model)
                     }
                 }
@@ -158,7 +164,7 @@ private struct UpdatePill: View {
                 }
                 .buttonStyle(PressableButtonStyle())
                 .onHover { isHovering = $0 }
-                .animation(.spring(duration: 0.4, bounce: 0.2), value: expanded)
+                .animation(.spring(duration: 0.4, bounce: 0.2).gentle, value: expanded)
                 .help(installs
                       ? "Version \(release.version.description) is out. Click to install it and relaunch."
                       : "Version \(release.version.description) is out. Click to download it.")
@@ -185,7 +191,7 @@ private struct UpdatePill: View {
                 EmptyView()
             }
         }
-        .animation(.spring(duration: 0.35, bounce: 0.3), value: updater.state)
+        .animation(.spring(duration: 0.35, bounce: 0.3).gentle, value: updater.state)
     }
 }
 
@@ -208,7 +214,7 @@ struct ActivitySwitcher: View {
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
         }
-        .animation(.spring(duration: 0.3, bounce: 0.2), value: others)
+        .animation(.spring(duration: 0.3, bounce: 0.2).gentle, value: others)
     }
 
     /// The live activities other than the open one, in the notch's order.
@@ -244,22 +250,52 @@ private struct ActivitySwitchButton: View {
 private struct LauncherButton: View {
     let model: IslandModel
     let isOpen: Bool
+    let showsName: Bool
     @Environment(\.notchScale) private var s
 
     var body: some View {
         Button {
             if isOpen { model.showTab(.home) } else { model.showTab(.launcher) }
         } label: {
-            Image(systemName: "square.grid.2x2")
-                .notchFont(12 * s, weight: .semibold)
-                .foregroundStyle(isOpen ? .white : NotchColor.secondaryText)
-                .frame(width: 26 * s, height: 22 * s)
-                .background(Capsule().fill(isOpen ? NotchColor.buttonFill : .clear))
+            HStack(spacing: 4 * s) {
+                Image(systemName: "square.grid.2x2")
+                if showsName { Text("Tools").fixedSize() }
+            }
         }
-        .buttonStyle(PressableButtonStyle())
-        .help("Everything")
-        .accessibilityLabel(Text("All features"))
+        .buttonStyle(StripButtonStyle(isOn: isOpen))
+        .help("Every tool")
+        .accessibilityLabel(Text("All tools"))
         .accessibilityAddTraits(isOpen ? .isSelected : [])
+    }
+}
+
+/// A named button in the strip beside the camera: a quiet capsule that lights up under the pointer.
+private struct StripButtonStyle: ButtonStyle {
+    var isOn = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        StripButtonLabel(configuration: configuration, isOn: isOn)
+    }
+}
+
+private struct StripButtonLabel: View {
+    let configuration: ButtonStyleConfiguration
+    let isOn: Bool
+    @State private var isHovering = false
+    @Environment(\.notchScale) private var s
+
+    var body: some View {
+        configuration.label
+            .notchFont(11 * s, weight: .semibold)
+            .lineLimit(1)
+            .foregroundStyle(isOn || isHovering ? .white : .white.opacity(0.75))
+            .padding(.horizontal, 8 * s)
+            .frame(height: 22 * s)
+            .background(Capsule().fill(Color.white.opacity(isOn ? 0.16 : isHovering ? 0.14 : 0.07)))
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.easeOut(duration: 0.12), value: isHovering)
+            .onHover { isHovering = $0 }
     }
 }
 
@@ -269,6 +305,7 @@ private struct FeatureShortcutBar: View {
     let model: IslandModel
     let selectedTab: HomeTab
     var showsName = true
+    @Namespace private var selection
     @Environment(\.notchScale) private var s
 
     var body: some View {
@@ -306,8 +343,9 @@ private struct FeatureShortcutBar: View {
         .background(Capsule().fill(Color.white.opacity(0.055)))
         .contentShape(Capsule())
         .accessibilityIdentifier("feature-shortcuts")
-        .animation(.spring(duration: 0.3, bounce: 0.2), value: shortcuts)
-        .animation(.spring(duration: 0.3, bounce: 0.15), value: selectedTab)
+        .environment(\.navSelection, selection)
+        .animation(.spring(duration: 0.3, bounce: 0.2).gentle, value: shortcuts)
+        .animation(.spring(duration: 0.3, bounce: 0.15).gentle, value: selectedTab)
     }
 
     private func remove(_ item: LauncherItem) {
@@ -337,6 +375,8 @@ private struct FeatureShortcutBar: View {
         case .studio: selectedTab == .studio
         case .visualizer: selectedTab == .visualizer
         case .voiceMemo: model.memo.isRecording
+        case .cleaning: false
+        case .appVolume: selectedTab == .appVolume
         }
     }
 }
@@ -375,7 +415,8 @@ private struct CustomShortcutButton: View {
         ZStack(alignment: .topTrailing) {
             // Fixed in place: a click opens the feature (or removes it while editing), holding
             // it does nothing and it can't be dragged.
-            NavChip(symbol: item.symbolName, name: item.shortTitle, isSelected: isSelected, isHovering: isHovering, showsName: showsName)
+            NavChip(symbol: item.symbolName, name: item.shortTitle, isSelected: isSelected, isHovering: isHovering, showsName: showsName,
+                    slides: item != .keepAwake && item != .voiceMemo)
                 .modifier(ClickNotHold(onClick: onTap))
             .onHover { isHovering = $0 }
             .help(isEditing ? "Remove \(item.title)" : item.title)
@@ -531,7 +572,7 @@ private struct QuickActionLabel: View {
             .background(Capsule().fill(fill))
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .animation(.spring(duration: 0.2, bounce: 0.3), value: configuration.isPressed)
+            .animation(.spring(duration: 0.2, bounce: 0.3).gentle, value: configuration.isPressed)
             .animation(.easeOut(duration: 0.12), value: isHovering)
             .onHover { isHovering = $0 }
             .fixedSize()
@@ -566,9 +607,23 @@ private struct QuickActionLabel: View {
 /// Files dropped on the notch. Drag them out, double-click to open, right-click for more.
 struct TrayBody: View {
     let model: IslandModel
+    @State private var landings = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.notchScale) private var s
 
     var body: some View {
+        Group {
+            // One step in, one step back: the tools come from the right and leave the same way.
+            if model.toolbox != nil {
+                ToolboxView(model: model).transition(.stepIn(16 * s))
+            } else {
+                files.transition(.stepIn(-16 * s))
+            }
+        }
+        .animation(.snappy(duration: 0.25).gentle, value: model.toolbox == nil)
+    }
+
+    private var files: some View {
         VStack(alignment: .leading, spacing: 6 * s) {
             if let message = model.tray.statusMessage {
                 Text(message)
@@ -590,8 +645,10 @@ struct TrayBody: View {
                         .notchFont(22 * s, weight: .semibold)
                     Text("Drag files onto the notch to keep them here")
                         .notchFont(13 * s, weight: .medium)
-                    Text("They stay until you quit, or pin one to keep it. Your originals aren't touched.")
+                    Text("Convert, compress, trim and more. Your originals aren't touched.")
                         .notchFont(10 * s)
+                    Button("Text Tools") { model.openToolbox([]) }
+                        .buttonStyle(QuickActionStyle(tint: .cyan, scale: s, width: 90 * s))
                 }
                 .foregroundStyle(NotchColor.secondaryText)
             }
@@ -609,49 +666,54 @@ struct TrayBody: View {
                     .padding(.top, 8 * s)
                     .padding(.bottom, 6 * s)
                 }
-                VStack(spacing: 6 * s) {
-                    TrayActionButton(symbol: "doc.zipper", label: "Zip everything into one file") {
-                        model.tray.zip(model.tray.files)
+                HStack(alignment: .top, spacing: 6 * s) {
+                    // With a few files of a kind there's room for what people most often do with them.
+                    let suggested = FileTool.suggested(for: model.tray.files)
+                    if items.count <= 3, suggested.count > 1 {
+                        VStack(spacing: 5 * s) {
+                            ForEach(suggested) { tool in
+                                trayTool(tool.title, tool.symbol, ToolboxView.tint(tool)) { use(tool, on: model.tray.files) }
+                                    .disabled(model.tray.isWorking)
+                            }
+                        }
+                        .frame(width: 148 * s)
                     }
-                    .disabled(model.tray.files.isEmpty || model.tray.isWorking)
-                    TrayActionButton(symbol: "doc.on.doc.fill", label: "Merge the PDFs and images into one PDF") {
-                        model.tray.mergePDFs()
+                    VStack(spacing: 5 * s) {
+                        trayTool("All Tools", "wand.and.stars", .cyan) { model.openToolbox(model.tray.files) }
+                            .help("Convert and more, for every file here")
+                        trayTool("Zip", "doc.zipper", .white.opacity(0.7)) { model.tray.zip(model.tray.files) }
+                            .help("Put everything here into one zip file")
+                            .disabled(model.tray.files.isEmpty || model.tray.isWorking)
+                        trayTool("Clear", "xmark.bin.fill", .white.opacity(0.7)) {
+                            withAnimation(.snappy(duration: 0.25).gentle) { model.tray.removeAll() }
+                        }
+                        .help(model.tray.pinnedCount > 0 ? "Clear the tray (pinned items stay)" : "Clear the tray")
+                        // Clearing leaves pinned items, so it's only offered when there's something else.
+                        .disabled(model.tray.pinnedCount == items.count)
                     }
-                    .disabled(!model.tray.canMergePDF || model.tray.isWorking)
-                    TrayActionButton(symbol: "xmark.bin.fill", label: model.tray.pinnedCount > 0 ? "Clear the tray (pinned items stay)" : "Clear the tray") {
-                        withAnimation(.snappy(duration: 0.25)) { model.tray.removeAll() }
-                    }
-                    // Clearing leaves pinned items, so it's only offered when there's something else.
-                    .disabled(model.tray.pinnedCount == items.count)
+                    .frame(width: 92 * s)
                 }
             }
             .frame(maxHeight: .infinity)
-            .animation(.snappy(duration: 0.25), value: items.map(\.id))
+            .animation(.snappy(duration: 0.25).gentle, value: items.map(\.id))
+            .onChange(of: items.count) { old, new in if new > old, !reduceMotion { landings += 1 } }
+            // The tray gives a little under a file that lands in it.
+            .keyframeAnimator(initialValue: 1.0, trigger: landings) { tray, scale in
+                tray.scaleEffect(scale)
+            } keyframes: { _ in
+                CubicKeyframe(0.97, duration: 0.09)
+                SpringKeyframe(1, duration: 0.3, spring: .init(duration: 0.3, bounce: 0))
+            }
         }
     }
-}
 
-/// A round button beside the tray's items. Dimmed while it has nothing to work on.
-private struct TrayActionButton: View {
-    let symbol: String
-    let label: LocalizedStringKey
-    let action: () -> Void
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.notchScale) private var s
+    private func trayTool(_ title: String, _ symbol: String, _ tint: Color, action: @escaping () -> Void) -> some View {
+        Button(title, action: action).buttonStyle(ToolTileStyle(symbol: symbol, tint: tint, scale: s))
+    }
 
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .notchFont(12 * s, weight: .semibold)
-                .foregroundStyle(NotchColor.secondaryText)
-                .frame(width: 28 * s, height: 28 * s)
-                .background(Circle().fill(NotchColor.buttonFill))
-                .contentShape(Circle())
-        }
-        .buttonStyle(PressableButtonStyle())
-        .opacity(isEnabled ? 1 : 0.4)
-        .help(label)
-        .accessibilityLabel(Text(label))
+    private func use(_ tool: FileTool, on files: [URL]) {
+        model.openToolbox(files)
+        model.pick(tool)
     }
 }
 
@@ -682,7 +744,7 @@ struct TrayItemView: View {
             // Pinned items always show the pin; on hover, any item offers it.
             if item.isPinned || isHovering {
                 Button {
-                    withAnimation(.snappy(duration: 0.25)) { model.tray.togglePin(item.id) }
+                    withAnimation(.snappy(duration: 0.25).gentle) { model.tray.togglePin(item.id) }
                 } label: {
                     Image(systemName: item.isPinned ? "pin.fill" : "pin")
                         .notchFont(9.5 * s, weight: .bold)
@@ -719,26 +781,22 @@ struct TrayItemView: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            // Convert, in plain sight: what this file can become, a click away.
-            let formats = FileConverter.availableExportFormats(for: item.url)
-            if isHovering, !formats.isEmpty {
-                Menu {
-                    ForEach(formats) { format in
-                        Button(format.displayName) { model.tray.convert(item, to: format) }
-                    }
-                } label: {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                        .notchFont(9 * s, weight: .bold)
-                        .foregroundStyle(.white.opacity(0.9))
-                        .frame(width: 18 * s, height: 18 * s)
-                        .background(Circle().fill(Color.black.opacity(0.75)))
+            // This file alone. With one file the named buttons beside it say the same.
+            if item.sourceURL?.isFileURL != false, model.tray.items.count > 1 {
+                Button { model.openToolbox([item.url]) } label: {
+                    Image(systemName: "wand.and.stars")
+                        .notchFont(10 * s, weight: .bold)
+                        .foregroundStyle(.black)
+                        .frame(width: 20 * s, height: 20 * s)
+                        .background(Circle().fill(Color.cyan))
+                        .frame(width: 26 * s, height: 26 * s)
+                        .contentShape(Circle())
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .padding([.bottom, .trailing], 22 * s)
-                .help("Convert to another format")
-                .accessibilityLabel(Text("Convert \(item.name)"))
+                .buttonStyle(PressableButtonStyle())
+                .padding(.bottom, 20 * s)
+                .padding(.trailing, 8 * s)
+                .help("Convert and more")
+                .accessibilityLabel(Text("Convert \(item.name), and more"))
             }
         }
         .contentShape(Rectangle())
@@ -756,15 +814,15 @@ struct TrayItemView: View {
             Button("Send with AirDrop") { model.airDrop([item.url]) }
             Button(item.isPinned ? "Unpin" : "Pin") { model.tray.togglePin(item.id) }
             if item.sourceURL?.isFileURL != false {
-                Button("Compress") { model.tray.zip([item.url]) }
-            }
-            let formats = FileConverter.availableExportFormats(for: item.url)
-            if !formats.isEmpty {
-                Menu("Convert to") {
-                    ForEach(formats) { format in
-                        Button(format.displayName) { model.tray.convert(item, to: format) }
+                Divider()
+                ForEach(FileTool.suggested(for: [item.url])) { tool in
+                    Button(tool.title) {
+                        model.openToolbox([item.url])
+                        model.pick(tool)
                     }
                 }
+                Button("Zip") { model.tray.zip([item.url]) }
+                Button("All Tools…") { model.openToolbox([item.url]) }
             }
             Divider()
             Button("Remove from Tray") { model.tray.remove(item.id) }
@@ -847,14 +905,22 @@ struct MirrorBody: View {
 
 /// One place in the navigation bar: an icon, and its name too when it's where you are, so you
 /// always know which view is open. Brutal draws the current one as a white block.
+private extension EnvironmentValues {
+    /// Where the bar's marker slides about; set by the bar.
+    @Entry var navSelection: Namespace.ID?
+}
+
 private struct NavChip: View {
     let symbol: String
     let name: String
     let isSelected: Bool
     let isHovering: Bool
     var showsName = false
+    /// False for switches (Keep Awake, a memo), which can be lit while a page is too.
+    var slides = true
     @Environment(\.notchScale) private var s
     @Environment(\.brutal) private var brutal
+    @Environment(\.navSelection) private var selection
 
     var body: some View {
         let named = isSelected && showsName
@@ -871,12 +937,15 @@ private struct NavChip: View {
         .foregroundStyle(isSelected ? (brutal ? Color.black : Color.white) : NotchColor.secondaryText)
         .padding(.horizontal, named ? 7 * s : 0)
         .frame(minWidth: 22 * s, minHeight: 22 * s)
-        .background(Capsule().fill(fill))
+        .background {
+            if isSelected, let selection {
+                // One marker that slides to the page you open.
+                Capsule().fill(brutal ? BrutalPalette.edge : NotchColor.buttonFill)
+                    .matchedGeometryEffect(id: slides ? "page" : name, in: selection)
+            } else {
+                Capsule().fill(isHovering ? Color.white.opacity(0.08) : .clear)
+            }
+        }
         .contentShape(Capsule())
-    }
-
-    private var fill: Color {
-        if isSelected { return brutal ? BrutalPalette.edge : NotchColor.buttonFill }
-        return isHovering ? Color.white.opacity(0.08) : .clear
     }
 }

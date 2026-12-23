@@ -52,7 +52,7 @@ struct DownloadRing: View {
                     .trim(from: 0, to: max(0.02, fraction))
                     .stroke(downloadTint, style: StrokeStyle(lineWidth: line, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .animation(.smooth(duration: 0.4), value: fraction)
+                    .animation(.smooth(duration: 0.4).gentle, value: fraction)
             } else {
                 Spinner(tint: downloadTint, line: line)
             }
@@ -140,7 +140,7 @@ private struct ProgressBar: View {
                     Capsule()
                         .fill(downloadTint)
                         .frame(width: max(proxy.size.height, proxy.size.width * fraction))
-                        .animation(.smooth(duration: 0.4), value: fraction)
+                        .animation(.smooth(duration: 0.4).gentle, value: fraction)
                 } else {
                     // Size unknown: a short segment sweeps across.
                     Sweep(tint: downloadTint, width: proxy.size.width)

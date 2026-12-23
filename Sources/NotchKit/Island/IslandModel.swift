@@ -38,12 +38,42 @@ public final class IslandModel {
     public let picks: PicksStore
     /// Countdowns' add form is open, so the panel takes the keyboard.
     public var isAddingCountdown = false { didSet { syncEscape() } }
+    /// The tray's tools are open on some files (or on text, with none), and which one is picked.
+    public var toolbox: Toolbox? { didSet { syncEscape() } }
+
+    public struct Toolbox: Equatable, Sendable {
+        public var urls: [URL]
+        public var tool: FileTool?
+        public var values: [String] = []
+
+        public init(urls: [URL]) { self.urls = urls }
+
+        /// The picked tool has something to type into.
+        public var needsKeyboard: Bool { tool?.fields(for: urls).contains { $0.options.isEmpty } ?? false }
+    }
+
+    /// Shows the tools for these files, or for text when there are none.
+    public func openToolbox(_ urls: [URL]) {
+        tray.clearToolResult()
+        toolbox = Toolbox(urls: urls)
+    }
+
+    /// Picks a tool: one with nothing to ask runs straight away.
+    public func pick(_ tool: FileTool) {
+        guard let urls = toolbox?.urls else { return }
+        if tool == .pickColor { toolbox = nil; pickColor(); return }
+        tray.clearToolResult()
+        toolbox?.tool = tool
+        toolbox?.values = tool.fields(for: urls).map(\.initial)
+        if toolbox?.values.isEmpty == true { tray.run(tool, on: urls) }
+    }
     @ObservationIgnored private let colorSampler = NSColorSampler()
     public let aiUsage: AIUsageService
     /// Speakers, headphones and displays the Mac can play through, for the music view's picker.
     public let audioOutput = AudioOutputService()
+    public let appVolumes: AppVolumeService
     /// Levels for the music bars, while Live music bars is on and something plays.
-    public let spectrum = AudioSpectrumAnalyzer()
+    public let spectrum = AudioSpectrumAnalyzer(publishEvery: 2)
     /// The Visualizer page's 32 bands, from the same measurement.
     public let wideSpectrum = AudioSpectrumAnalyzer(barCount: FFTProcessor.wideBands.count)
     /// Goes up by one on every beat heard; the notch bumps when it changes.
@@ -76,6 +106,11 @@ public final class IslandModel {
     /// anything else opens or the notch closes.
     public var isEditingShortcuts = false
     public let hotKeys = HotKeys()
+    @ObservationIgnored private let network = NetworkMonitor()
+    @ObservationIgnored let focusGuard = FocusGuard()
+    @ObservationIgnored private let keyboardLock = KeyboardLock()
+    @ObservationIgnored private var breakTask: Task<Void, Never>?
+    @ObservationIgnored private var nudgeMinutes = 0
     public let updater = Updater()
     let camera = CameraAccess()
 
@@ -111,6 +146,10 @@ public final class IslandModel {
     public private(set) var isHoveringNotch = false
     /// When something good last finished, so Pip can smile once the alert has gone.
     public private(set) var pipCelebratedAt: Date?
+    /// The face for it: happy, unless something else happened.
+    public private(set) var pipReaction = Pip.Mood.happy
+    /// A file is being dragged somewhere on screen, not yet near the notch: Pip looks up.
+    public private(set) var isDraggingFile = false
     @ObservationIgnored let focusSound = FocusSound()
     public private(set) var isFileDragNear = false
     public var isDropTargeted = false
@@ -128,6 +167,10 @@ public final class IslandModel {
     /// Bumps when the pointer moves (at most four times a second), so Pip looks again.
     public private(set) var pointerGlance = 0
     @ObservationIgnored private var barsStopTask: Task<Void, Never>?
+    /// Running while the listener rests because it heard only silence.
+    @ObservationIgnored private var barsRestTask: Task<Void, Never>?
+    @ObservationIgnored private var barsSilence = SilenceWatch()
+    @ObservationIgnored private var framesHeard = 0
     @ObservationIgnored private var lastPointerGlance = Date.distantPast
     private var displaysAsleep = false
     private var screenLocked = false
@@ -186,7 +229,8 @@ public final class IslandModel {
         downloads: DownloadsWatcher = DownloadsWatcher(),
         todos: TodoStore = TodoStore(),
         picks: PicksStore = PicksStore(),
-        aiUsage: AIUsageService? = nil
+        aiUsage: AIUsageService? = nil,
+        appVolumes: AppVolumeService? = nil
     ) {
         self.settings = settings
         self.picks = picks
@@ -205,6 +249,7 @@ public final class IslandModel {
         self.downloads = downloads
         self.todos = todos
         self.aiUsage = aiUsage ?? AIUsageService(defaults: settings.defaults)
+        self.appVolumes = appVolumes ?? AppVolumeService()
         focusPanelMinutes = settings.focusMinutes
 
         calendar.onReminder = { [weak self] event in
@@ -223,7 +268,11 @@ public final class IslandModel {
         }
 
         timer.onFinish = { [weak self] in self?.timerDidFinish() }
-        downloads.onFinished = { [weak self] url in self?.receive(.download(url)) }
+        downloads.onFinished = { [weak self] url in
+            // What the tray's tools save into Downloads isn't a download.
+            guard let self, !self.tray.files.contains(where: { $0.path == url.path }) else { return }
+            self.receive(.download(url))
+        }
         hotKeys.onPress = { [weak self] item in self?.open(item) }
         hotKeys.onEscape = { [weak self] in self?.collapse() }
         weather.locate = { [location] in await location.currentPlace() }
@@ -234,6 +283,7 @@ public final class IslandModel {
         updater.isBusy = { [weak self] in
             guard let self else { return false }
             return !self.agents.pending.isEmpty || self.timer.isActive || self.stopwatch.isActive || self.calls.session != nil
+                || self.memo.isRecording || self.tray.isWorking
         }
         power.onAlert = { [weak self] alert in
             guard let self else { return }
@@ -241,6 +291,12 @@ public final class IslandModel {
             if case .lowBattery = alert, self.keepAwake.isOn { self.keepAwake.turnOff() }
             self.receive(alert)
         }
+        network.onChange = { [weak self] online in self?.receive(.network(online: online)) }
+        focusGuard.hidden = { [weak self] in
+            guard let self, let timer = self.timer.timer, timer.mode == .focus, timer.isRunning else { return [] }
+            return self.settings.focusHiddenApps
+        }
+        focusGuard.onHide = { [weak self] name, id in self?.receive(.hiddenApp(name: name, id: id)) }
         audioRoute.onAlert = { [weak self] alert in self?.receive(alert) }
         nowPlaying.lingerDuration = settings.pausedMediaLinger
         nowPlaying.appFilter = settings.mediaAppFilter
@@ -302,6 +358,9 @@ public final class IslandModel {
             refreshAgentHooks()
         }
         microphone.start()
+        focusGuard.start()
+        if settings.networkAlertsEnabled { network.start() }
+        syncBreakNudge()
         if settings.remindersEnabled { reminders.start() }
         syncStatsSampling()
         syncWeather()
@@ -330,15 +389,24 @@ public final class IslandModel {
         downloadProgress.stop()
         agents.stop()
         microphone.stop()
+        focusGuard.stop()
+        network.stop()
+        breakTask?.cancel()
+        nudgeMinutes = 0
+        keyboardLock.unlock()
         reminders.stop()
         stats.stop()
         aiUsage.stopAutomaticRefreshes()
         audioTap.stop()
+        // Every app plays at its own volume again.
+        appVolumes.stop()
         spectrum.reset()
         hotKeys.unregister()
         updater.stopAutomaticChecks()
         keepAwake.turnOff()
         notes.save()
+        // Closes the file: a memo cut off by quitting can't be opened.
+        memo.stop()
         alarm.stop()
     }
 
@@ -606,8 +674,9 @@ public final class IslandModel {
             case .files: settings.trayEnabled
             case .scratchpad: settings.notesEnabled
             case .mirror: settings.mirrorEnabled
-            case .keepAwake, .stats, .weather, .colors, .countdowns, .arcade, .prompter, .studio, .voiceMemo: true
+            case .keepAwake, .stats, .weather, .colors, .countdowns, .arcade, .prompter, .studio, .voiceMemo, .cleaning: true
             case .visualizer: settings.nowPlayingEnabled
+            case .appVolume: AppVolumeService.isSupported
             case .aiUsage: settings.aiUsageEnabled
             }
         }
@@ -680,6 +749,8 @@ public final class IslandModel {
         case .studio: showTab(.studio)
         case .visualizer: showTab(.visualizer)
         case .voiceMemo: toggleVoiceMemo()
+        case .cleaning: cleanKeyboard()
+        case .appVolume: if AppVolumeService.isSupported { showTab(.appVolume) }
         case .aiUsage:
             // A switch like Stats: the limit left beside the camera, and the checks behind it.
             settings.aiUsageInNotch.toggle()
@@ -798,6 +869,7 @@ public final class IslandModel {
     var wantsEscape: Bool {
         expandTarget != nil && isHoveringPill && expandTarget != .notes && !isSearchingClipboard
             && !(expandTarget == .nook(.weather) && weatherNeedsCity) && !isAddingCountdown
+            && !(expandTarget == .tray && toolbox?.needsKeyboard == true)
     }
 
     /// The system magnifier picks a colour anywhere on screen; it's kept and its hex copied.
@@ -850,6 +922,12 @@ public final class IslandModel {
         syncWeather()
     }
 
+    /// At or below freezing where you are.
+    var isFreezing: Bool {
+        guard settings.weatherEnabled, let now = weather.current else { return false }
+        return now.temperature <= (Locale.current.measurementSystem == .us ? 32 : 0)
+    }
+
     private func syncWeather() {
         weather.update(enabled: settings.weatherEnabled, city: settings.weatherCity, useLocation: settings.weatherUsesLocation)
     }
@@ -879,6 +957,12 @@ public final class IslandModel {
         case .alert(.pickUp(let spot)):
             PickUpService.resume(spot)
             dismissAlert()
+        case .alert(.hiddenApp(_, let id)):
+            focusGuard.allow(id)
+            dismissAlert()
+        case .alert(.cleaning):
+            // Wiping the trackpad clicks too; only the Unlock button ends it early.
+            break
         // Alerts lead somewhere: the meeting, or the power details behind a battery alert.
         case .alert(.upcomingEvent(_, _, let join)):
             dismissAlert()
@@ -937,6 +1021,8 @@ public final class IslandModel {
         isSearchingClipboard = false
         isEditingShortcuts = false
         if expandTarget == .notes { notes.save() }
+        // A half-typed password isn't kept for the next person to open the notch.
+        if let toolbox, toolbox.tool?.fields(for: toolbox.urls).contains(where: \.isSecret) == true { self.toolbox = nil }
         expandTarget = nil
         syncStatsSampling()
         if !setAsideAgentRequests.isEmpty {
@@ -1003,9 +1089,10 @@ public final class IslandModel {
 
     public func receive(_ alert: IslandAlert) {
         guard isEnabled(alert) else { return }
-        if Self.isCelebration(alert) {
+        if let reaction = Self.pipReaction(to: alert) {
             // Smile after the alert, not underneath it.
-            pipCelebratedAt = Date().addingTimeInterval(min(alert.displayDuration, 8))
+            pipReaction = reaction
+            pipCelebratedAt = Date().addingTimeInterval(min(alert.displayDuration, 20))
         }
         if alerts.enqueue(alert, now: Date()) {
             scheduleAlertExpiry()
@@ -1015,7 +1102,21 @@ public final class IslandModel {
 
     /// You came back (or it's morning): Pip smiles once on waking.
     public func pipWokeUp() {
+        pipReaction = .happy
         pipCelebratedAt = Date()
+    }
+
+    /// The face Pip makes after an alert, if it makes one.
+    nonisolated static func pipReaction(to alert: IslandAlert) -> Pip.Mood? {
+        switch alert {
+        case .charging(_, let isCharging) where isCharging && !isCelebration(alert): .perky
+        case .shortcut(_, succeeded: false), .network(online: false): .sorry
+        case .network(online: true): .happy
+        case .upcomingEvent: .expectant
+        case .headphones: .tunedIn
+        case .restEyes: .refreshed
+        default: isCelebration(alert) ? .happy : nil
+        }
     }
 
     /// Finishing things Pip is pleased about.
@@ -1038,6 +1139,9 @@ public final class IslandModel {
             agents.answer(request.id, .ask)
             return
         }
+        keyboardLock.unlock()
+        // Closed early: Pip's face is due now, not when the alert would have ended.
+        if let due = pipCelebratedAt, due > .now { pipCelebratedAt = .now }
         alerts.dismissCurrent()
         pumpAlerts()
         scheduleAlertExpiry()
@@ -1057,6 +1161,8 @@ public final class IslandModel {
         case .agentRequest(let request): agents.enabledKinds.contains(request.kind)
         case .agentFinished: settings.agentFinishedAlerts
         case .pickUp: settings.pickUpEnabled
+        case .network: settings.networkAlertsEnabled
+        case .restEyes, .hiddenApp, .cleaning: true
         }
     }
 
@@ -1110,8 +1216,8 @@ public final class IslandModel {
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled, let self else { return }
             // Someone's reading it: an alert never vanishes from under the pointer. Volume and
-            // brightness feedback still goes as soon as it's stale.
-            if self.isHoveringPill, self.alerts.current?.isInstant == false {
+            // brightness feedback still goes as soon as it's stale, and the keyboard always comes back.
+            if self.isHoveringPill, let alert = self.alerts.current, !alert.isInstant, alert.kind != .cleaning {
                 self.alertTask = Task { [weak self] in
                     try? await Task.sleep(for: .seconds(1))
                     guard !Task.isCancelled else { return }
@@ -1123,6 +1229,7 @@ public final class IslandModel {
             let wasTimer = self.alerts.current == .timerFinished
             let agentRequest: AgentRequest? = if case .agentRequest(let request) = self.alerts.current { request } else { nil }
             let removed = self.alerts.expire(now: Date())
+            if removed { self.keyboardLock.unlock() }
             self.alertTask = nil
             if removed {
                 if let agentRequest { self.agents.answer(agentRequest.id, .ask) }
@@ -1161,6 +1268,7 @@ public final class IslandModel {
         alarm.stop()
         alerts.removeAll(of: .timer)
         timer.start(duration: TimeInterval(minutes * 60), mode: mode)
+        if mode == .focus { focusGuard.sessionStarted() }
         collapse()
         pumpAlerts()
         scheduleAlertExpiry()
@@ -1229,6 +1337,9 @@ public final class IslandModel {
 
     /// "Stop" on the timer-done alert.
     public func stopTimerAlarm() {
+        // Now, not when it rang: the alert was covering Pip until you got here.
+        pipReaction = timer.timer?.mode == .rest ? .refreshed : .surprised
+        pipCelebratedAt = Date()
         alarm.stop()
         timer.cancel()
         alerts.removeAll(of: .timer)
@@ -1259,6 +1370,8 @@ public final class IslandModel {
         if !isDragging {
             isDraggingFromTray = false
         }
+        let dragging = acceptsFileDrops && isDragging && !isDraggingFromTray && !isDocumentWindowDrag
+        if dragging != isDraggingFile { isDraggingFile = dragging }
         let near = acceptsFileDrops && isDragging && !isDraggingFromTray
             && (point.map { engine.dropZone.contains($0) } ?? false)
         if near != isFileDragNear {
@@ -1301,6 +1414,7 @@ public final class IslandModel {
     public func addToTray(_ urls: [URL]) -> Int {
         isFileDragNear = false
         setTargeted(nil, false)
+        toolbox = nil
         let added = tray.add(urls)
         expand(.tray)
         pointerEnteredExpanded = true
@@ -1412,8 +1526,7 @@ public final class IslandModel {
         syncStatsSampling()
         let active = activeActivities
         if case .activity(let kind) = expandTarget, !active.contains(kind) {
-            expandTarget = nil
-            pumpAlerts()
+            collapse()
         }
         if let preferredPrimary, !active.contains(preferredPrimary) {
             self.preferredPrimary = nil
@@ -1537,9 +1650,9 @@ public final class IslandModel {
         if listens {
             barsStopTask?.cancel()
             barsStopTask = nil
-            if !audioTap.isRunning, !audioTap.start() { spectrum.reset() }
-        } else if audioTap.isRunning, !audible {
-            stopMusicBars()
+            if !audioTap.isRunning, barsRestTask == nil, !audioTap.start() { spectrum.reset() }
+        } else if !audible {
+            if audioTap.isRunning || barsRestTask != nil { stopMusicBars() }
         } else if audioTap.isRunning, barsStopTask == nil {
             // Behind a timer or Home: give it a moment, since those often close again at once.
             barsStopTask = Task { @MainActor [weak self] in
@@ -1551,7 +1664,23 @@ public final class IslandModel {
         }
     }
 
+    /// "Playing" but silent: macOS access was refused, or the player is muted. Listening keeps the
+    /// sound system, and so the Mac, awake, so it stops and tries again now and then.
+    private func restMusicBars() {
+        stopMusicBars()
+        barsSilence.isRetry = true
+        barsRestTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(30), tolerance: .seconds(5))
+            guard !Task.isCancelled, let self else { return }
+            self.barsRestTask = nil
+            self.syncMusicBars()
+        }
+    }
+
     private func stopMusicBars() {
+        barsRestTask?.cancel()
+        barsRestTask = nil
+        barsSilence = SilenceWatch()
         barsStopTask?.cancel()
         barsStopTask = nil
         audioTap.stop()
@@ -1568,12 +1697,19 @@ public final class IslandModel {
 
     /// One measurement of what's playing: bars, the Visualizer, beats, tempo and key.
     func hear(_ frame: SystemAudioTap.Frame, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        if barsSilence.isTooLong(silent: frame.bars.allSatisfy { $0 < 0.02 }, at: time) { return restMusicBars() }
         spectrum.update(levels: frame.bars)
-        wideSpectrum.update(levels: frame.wide)
+        // The Visualizer's bands, only while its page is open.
+        if presentation == .nook(.visualizer) { wideSpectrum.update(levels: frame.wide) }
         guard spectrum.isCapturing else { return }
-        if beats.feed(frame.bars, at: time) { beatCount &+= 1 }
-        if songBPM != beats.bpm { songBPM = beats.bpm }
+        if beats.feed(frame.bars, at: time) {
+            beatCount &+= 1
+            if songBPM != beats.bpm { songBPM = beats.bpm }
+        }
         keyGuess.feed(frame.chroma)
+        // A key builds up over seconds; working it out twice a second is plenty.
+        framesHeard &+= 1
+        guard framesHeard % 15 == 0 else { return }
         let guess = keyGuess.estimate
         if guess?.key != songKey?.key { songKey = guess }
         if jamAlong, let key = guess?.key, studio.settings.scaleLock != key { studio.settings.scaleLock = key }
@@ -1602,6 +1738,40 @@ public final class IslandModel {
     }
 
     /// One press starts a voice memo, the next saves it and puts it in the tray.
+    /// Locks the keyboard for a minute so it can be wiped. Needs Accessibility access.
+    func cleanKeyboard() {
+        // Something needs an answer first; its alert would cover the Unlock button.
+        guard alerts.current?.isUrgent != true else { NSSound.beep(); return }
+        guard keyboardLock.lock() else {
+            DocumentWindowDrag.requestAccess()
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") { NSWorkspace.shared.open(url) }
+            return
+        }
+        collapse()
+        receive(.cleaning(until: Date().addingTimeInterval(KeyboardLock.duration)))
+    }
+
+    /// Checks every ten seconds whether it's time to rest your eyes; not at all when switched off.
+    private func syncBreakNudge() {
+        let minutes = settings.breakNudgeMinutes
+        // Called for any setting: only this one starts the count again.
+        guard minutes != nudgeMinutes else { return }
+        nudgeMinutes = minutes
+        breakTask?.cancel()
+        guard minutes > 0 else { return }
+        breakTask = Task { [weak self] in
+            var nudge = BreakNudge()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(10), tolerance: .seconds(2))
+                guard !Task.isCancelled, let self else { return }
+                let busy = self.calls.session != nil || self.timer.isActive
+                if nudge.isDue(now: Date(), every: TimeInterval(minutes * 60), idle: PipLayer.secondsSinceInput(), busy: busy) {
+                    self.receive(.restEyes)
+                }
+            }
+        }
+    }
+
     public func toggleVoiceMemo() {
         if memo.isRecording {
             if let url = memo.stop() { addToTray([url]) }
@@ -1669,6 +1839,8 @@ public final class IslandModel {
             _ = settings.agentWatchesTranscript
             _ = settings.remindersEnabled
             _ = settings.headphoneAlertsEnabled
+            _ = settings.networkAlertsEnabled
+            _ = settings.breakNudgeMinutes
             _ = settings.weatherEnabled
             _ = settings.clipboardLimit
             _ = settings.weatherCity
@@ -1694,6 +1866,8 @@ public final class IslandModel {
                 if case .notes = self.expandTarget, !self.settings.notesEnabled { self.collapse() }
                 if self.settings.remindersEnabled { self.reminders.start() } else { self.reminders.stop() }
                 if self.settings.headphoneAlertsEnabled { self.audioRoute.start() } else { self.audioRoute.stop() }
+                if self.settings.networkAlertsEnabled { self.network.start() } else { self.network.stop() }
+                self.syncBreakNudge()
                 self.syncWeather()
                 self.clipboard.setLimit(self.settings.clipboardLimit)
                 self.syncStatsSampling()

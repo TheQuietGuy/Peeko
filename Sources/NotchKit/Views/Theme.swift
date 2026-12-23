@@ -416,13 +416,13 @@ extension AnyTransition {
     /// One page to another. `step` is the way along the strip (1 right, -1 left): the new page
     /// slides in from that side and the old one leaves the other way, so the pages feel like a
     /// row of places. 0 (or Reduce Motion) just crossfades.
-    static func nookTab(step: Int) -> AnyTransition {
+    @MainActor static func nookTab(step: Int) -> AnyTransition {
         let shift = CGFloat(step) * 28
         return .asymmetric(
             insertion: .modifier(
                 active: BlurFade(blur: 3, scale: 1, opacity: 0),
                 identity: BlurFade(blur: 0, scale: 1, opacity: 1)
-            ).combined(with: .offset(x: shift)).animation(.spring(response: 0.34, dampingFraction: 0.86).delay(0.03)),
+            ).combined(with: .offset(x: shift)).animation(.spring(response: 0.34, dampingFraction: 0.86).gentle.delay(0.03)),
             removal: .modifier(
                 active: BlurFade(blur: 3, scale: 1, opacity: 0),
                 identity: BlurFade(blur: 0, scale: 1, opacity: 1)

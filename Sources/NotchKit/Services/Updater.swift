@@ -301,12 +301,14 @@ public final class Updater {
     }
 
     /// Waits for process $1 to quit, puts the app at $3 in place of $2 and opens it with $4. The
-    /// old copy stays until the new one is fully in place, and comes back if copying fails.
+    /// old copy stays until the new one is fully in place, and comes back if copying fails. $5 is
+    /// the download's own folder, deleted at the end.
     nonisolated static let swapScript = """
     while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
     rm -rf "$2.old"
     mv "$2" "$2.old" || { "$4" "$2"; exit 1; }
     if /usr/bin/ditto "$3" "$2"; then rm -rf "$2.old"; else rm -rf "$2"; mv "$2.old" "$2"; fi
+    [ -n "$5" ] && rm -rf "$5"
     "$4" "$2"
     """
 
@@ -314,7 +316,8 @@ public final class Updater {
     static func relaunch(replacing destination: URL, with staged: URL) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", swapScript, "sh", String(ProcessInfo.processInfo.processIdentifier), destination.path, staged.path, "/usr/bin/open"]
+        process.arguments = ["-c", swapScript, "sh", String(ProcessInfo.processInfo.processIdentifier), destination.path, staged.path, "/usr/bin/open",
+                             staged.deletingLastPathComponent().deletingLastPathComponent().path]
         try process.run()
         NSApp.terminate(nil)
     }

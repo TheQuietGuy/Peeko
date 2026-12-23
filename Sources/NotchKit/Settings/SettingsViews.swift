@@ -55,6 +55,7 @@ struct GeneralSettingsView: View {
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var needsApproval = SMAppService.mainApp.status == .requiresApproval
     @State private var launchError: String?
+    @State private var backupError: String?
 
     var body: some View {
         Form {
@@ -201,10 +202,36 @@ struct GeneralSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            Section {
+                HStack {
+                    Button("Export Settings…") { backup { try SettingsBackup.save(settings.defaults); return true } }
+                    Button("Import Settings…") { backup { try SettingsBackup.open(into: settings.defaults) } }
+                }
+                if let backupError {
+                    Text(backupError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            } header: {
+                Text("Backup")
+            } footer: {
+                Text("Your switches and choices in one file. Notes, clips, history and sign-ins aren't in it, and neither are coding assistant approvals.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         // The switch can also change in System Settings; pick that up whenever the tab shows.
         .onAppear { syncLaunchAtLogin() }
+    }
+
+    private func backup(_ work: () throws -> Bool) {
+        do {
+            backupError = try work() ? nil : String(localized: "That isn't a Peeko settings file.")
+        } catch {
+            backupError = error.localizedDescription
+        }
     }
 
     private func openModeCard(mode: NotchOpenMode, title: LocalizedStringKey, isSelected: Bool) -> some View {
@@ -335,7 +362,10 @@ struct AppearanceSettingsView: View {
                 .frame(maxWidth: .infinity)
 
                 Toggle("Pip on the notch", isOn: $settings.appearance.companion)
-                    .help("Two small eyes either side of the camera when nothing's going on. They blink, follow the pointer, smile when something finishes and sleep at night.")
+                    .help("Two small eyes either side of the camera when nothing's going on. They blink, follow the pointer and change with what's happening.")
+                if settings.appearance.companion {
+                    DisclosureGroup("Pip's faces") { PipFaces() }
+                }
                 Toggle("Liquid animations", isOn: $settings.liquidAnimations)
                 Picker("Motion", selection: $settings.motionStyle) {
                     Text("Springy").tag(MotionStyle.springy)
@@ -672,15 +702,80 @@ struct ActivitiesSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            HiddenAppsSection(settings: settings)
             Section("Alerts") {
                 IconToggle(title: "Charging", detail: nil, symbol: "bolt.fill", color: .green, isOn: $settings.chargingAlertsEnabled)
                 IconToggle(title: "Low Battery", detail: "At 20% and 10%", symbol: "battery.25percent", color: .red, isOn: $settings.lowBatteryAlertsEnabled)
                 IconToggle(title: "Headphones", detail: "AirPods and other Bluetooth headphones connecting, with their battery", symbol: "airpodspro", color: .blue, isOn: $settings.headphoneAlertsEnabled)
+                IconToggle(title: "Internet", detail: "Tells you when the connection drops, and when it's back", symbol: "wifi", color: .blue, isOn: $settings.networkAlertsEnabled)
+                Picker(selection: $settings.breakNudgeMinutes) {
+                    ForEach(SettingsStore.breakNudgeChoices, id: \.self) { Text($0 == 0 ? "Never" : "Every \($0) minutes").tag($0) }
+                } label: {
+                    HStack(spacing: 10) {
+                        SettingsIcon(symbol: "eye.fill", color: .green)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Rest your eyes")
+                            Text("Waits for a pause in your typing. Never during a call or a timer")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
                 IconToggle(title: "Volume & Brightness", detail: "Shows the level in the notch when you change it", symbol: "speaker.wave.2.fill", color: .indigo, isOn: $settings.levelsEnabled)
                 IconToggle(title: "Pick Up Where You Left Off", detail: "Back from a break or a call, the notch shows what you were working on. Click to carry on", symbol: "arrow.uturn.backward.circle.fill", color: .teal, isOn: $settings.pickUpEnabled)
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Apps kept out of sight during a focus session.
+private struct HiddenAppsSection: View {
+    @Bindable var settings: SettingsStore
+
+    var body: some View {
+        Section {
+            ForEach(settings.focusHiddenApps.map(MediaAppInfo.lookup)) { app in
+                HStack(spacing: 10) {
+                    Image(nsImage: app.icon)
+                        .resizable()
+                        .frame(width: 20, height: 20)
+                    Text(app.name)
+                    Spacer()
+                    Button("Remove") { settings.focusHiddenApps.removeAll { $0 == app.id } }
+                        .accessibilityLabel(Text("Remove \(app.name)"))
+                }
+            }
+            Button("Add App…") {
+                for id in MediaAppInfo.pick() where !settings.focusHiddenApps.contains(id) { settings.focusHiddenApps.append(id) }
+            }
+        } header: {
+            Text("Hide While Focusing")
+        } footer: {
+            Text("During a focus session these apps are hidden when they come forward. They keep running, and one click on the notch opens one anyway.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Every face Pip makes, and when.
+private struct PipFaces: View {
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 10)], spacing: 10) {
+            ForEach(Pip.Mood.allCases, id: \.self) { mood in
+                VStack(spacing: 6) {
+                    PipFace(mood: mood, scale: 1.2, tint: .white, ear: 28, gap: 14, paused: true)
+                        .frame(width: 100, height: 34)
+                        .background(.black, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    Text(LocalizedStringKey(mood.meaning))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.vertical, 6)
     }
 }
 
@@ -900,17 +995,7 @@ private struct NowPlayingAppsSection: View {
     }
 
     private func addApp() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.application]
-        panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.allowsMultipleSelection = true
-        panel.prompt = "Add"
-        guard panel.runModal() == .OK else { return }
-        for url in panel.urls {
-            if let id = Bundle(url: url)?.bundleIdentifier {
-                settings.setNowPlaying(id, allowed: true)
-            }
-        }
+        for id in MediaAppInfo.pick() { settings.setNowPlaying(id, allowed: true) }
     }
 }
 
@@ -922,6 +1007,17 @@ private struct MediaAppInfo: Identifiable {
     let icon: NSImage
 
     private static var cache: [String: MediaAppInfo] = [:]
+
+    /// Asks for apps and returns their identifiers.
+    static func pick() -> [String] {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add"
+        guard panel.runModal() == .OK else { return [] }
+        return panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }
+    }
 
     static func isInstalled(_ id: String) -> Bool {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil
@@ -955,7 +1051,7 @@ struct HomeSettingsView: View {
             HomePageSection(settings: settings)
 
             Section {
-                IconToggle(title: "File Tray", detail: "Files you drop on the notch, or saved document windows. Up to 30; clears when the app quits, except pinned ones", symbol: "tray.full.fill", color: .cyan, isOn: $settings.trayEnabled)
+                IconToggle(title: "File Tray", detail: "Files you drop on the notch, or saved document windows. Click a file's wand to convert, compress and more. Up to 30; clears when the app quits, except pinned ones", symbol: "tray.full.fill", color: .cyan, isOn: $settings.trayEnabled)
                 if settings.trayEnabled {
                     Button("Allow document window dragging…") { DocumentWindowDrag.requestAccess() }
                     Text("Enable Peeko in macOS Accessibility settings to store a saved document by dragging its whole window to the notch. The source app must expose its saved document location. Some apps also ask for Automation access. Unsaved or ambiguous documents cannot be stored.")
@@ -984,7 +1080,7 @@ struct HomeSettingsView: View {
             } header: {
                 Text("Features")
             } footer: {
-                Text("Click the notch to open Home. Up to three of these sit beside Home as shortcuts (Files and Clipboard to start); everything else is in the grid at the top right. To change the shortcuts, open the grid and hold any feature.")
+                Text("Click the notch to open Home. Up to three of these sit beside Home as shortcuts (Files and Clipboard to start); everything else is under Tools at the top right. To change which ones, open Tools and click Edit.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

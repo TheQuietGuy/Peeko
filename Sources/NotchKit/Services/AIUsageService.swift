@@ -33,13 +33,6 @@ public final class AIUsageService {
         AIUsageSelection.visible(usages, selected: selected)
     }
 
-    /// Returns the most constrained remaining quota percentage across all active providers.
-    public var minimumRemainingPercent: Double? {
-        let activeWindows = usages.values.filter { $0.status.isSuccess }.flatMap(\.windows)
-        let percentages = activeWindows.compactMap(\.remainingPercent)
-        return percentages.min()
-    }
-
     // MARK: - Refresh Lifecycle
 
     public func startAutomaticRefreshes(interval: TimeInterval = 300) {
@@ -73,8 +66,8 @@ public final class AIUsageService {
             let codexEnabled = defaults.object(forKey: "aiUsage.codexEnabled") as? Bool ?? true
             let antigravityEnabled = defaults.object(forKey: "aiUsage.antigravityEnabled") as? Bool ?? true
             // Both at once: Codex can take a few seconds to answer.
-            async let codex = codexEnabled ? fetchCodexUsage() : AIProviderUsage.unconfigured(for: .codex, message: "Codex tracking is off.")
-            async let antigravity = antigravityEnabled ? fetchAntigravityUsage() : AIProviderUsage.unconfigured(for: .antigravity, message: "Antigravity tracking is off.")
+            async let codex = codexEnabled ? CodexUsageReader.read() : AIProviderUsage.unconfigured(for: .codex, message: "Codex tracking is off.")
+            async let antigravity = antigravityEnabled ? AntigravityUsageReader.read() : AIProviderUsage.unconfigured(for: .antigravity, message: "Antigravity tracking is off.")
             let (codexUsage, antigravityUsage) = await (codex, antigravity)
 
             self.usages[.codex] = codexUsage
@@ -82,18 +75,6 @@ public final class AIUsageService {
             self.isRefreshing = false
             self.saveCachedUsages()
         }
-    }
-
-    // MARK: - OpenAI Codex Provider
-
-    public func fetchCodexUsage() async -> AIProviderUsage {
-        await CodexUsageReader.read()
-    }
-
-    // MARK: - Google Antigravity Provider
-
-    public func fetchAntigravityUsage() async -> AIProviderUsage {
-        await AntigravityUsageReader.read()
     }
 
     // MARK: - Persistence / Cache

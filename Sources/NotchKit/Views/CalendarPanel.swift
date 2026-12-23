@@ -30,7 +30,7 @@ struct CalendarPanelBody: View {
             TimelineView(.everyMinute) { context in
                 HStack(alignment: .top, spacing: 0) {
                     MonthGrid(today: context.date, selected: selected, busyDays: busyDays(calendar.events)) { day in
-                        withAnimation(.snappy(duration: 0.25)) {
+                        withAnimation(.snappy(duration: 0.25).gentle) {
                             // Today, or the day already picked, goes back to what's coming up.
                             let cal = Calendar.current
                             let isCurrent = selected.map { cal.isDate($0, inSameDayAs: day) } ?? false

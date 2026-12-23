@@ -160,6 +160,12 @@ public final class AudioSpectrumAnalyzer {
     /// own motion instead of lying flat.
     public private(set) var isCapturing = false
     @ObservationIgnored private var silentSince: Date?
+    /// The levels at full rate; `bands` is what's shown of them.
+    @ObservationIgnored private var smoothed: [Double]
+    /// Shows every so many updates. Small bars glide between levels by themselves, so half the
+    /// updates look the same and cost half as much.
+    @ObservationIgnored private let publishEvery: Int
+    @ObservationIgnored private var updates = 0
     /// Each band's recent loudest level. Bars show the top of the range below it, so a loud,
     /// heavily mastered song still pumps with the beat instead of sitting at the top.
     @ObservationIgnored private var ceilings: [Double]
@@ -173,7 +179,9 @@ public final class AudioSpectrumAnalyzer {
     /// How long silence lasts before the bars stop following the sound.
     static let silenceTimeout: TimeInterval = 2
 
-    public init(barCount: Int = FFTProcessor.barBands.count) {
+    public init(barCount: Int = FFTProcessor.barBands.count, publishEvery: Int = 1) {
+        self.publishEvery = publishEvery
+        smoothed = Array(repeating: 0, count: barCount)
         bands = Array(repeating: 0, count: barCount)
         ceilings = Array(repeating: Self.window, count: barCount)
     }
@@ -188,9 +196,8 @@ public final class AudioSpectrumAnalyzer {
             }
         } else {
             silentSince = nil
-            isCapturing = true
+            if !isCapturing { isCapturing = true }
         }
-        var smoothed = bands
         for index in 0..<min(smoothed.count, levels.count) {
             ceilings[index] = max(levels[index], ceilings[index] - Self.ceilingFall, Self.window)
             let shown = min(max((levels[index] - ceilings[index] + Self.window) / Self.window, 0), 1)
@@ -198,11 +205,13 @@ public final class AudioSpectrumAnalyzer {
             let weight = rising ? 0.7 : 0.35
             smoothed[index] += (shown - smoothed[index]) * weight
         }
-        bands = smoothed
+        updates &+= 1
+        if updates % publishEvery == 0 { bands = smoothed }
     }
 
     public func reset() {
-        bands = Array(repeating: 0, count: bands.count)
+        smoothed = Array(repeating: 0, count: bands.count)
+        bands = smoothed
         ceilings = Array(repeating: Self.window, count: bands.count)
         isCapturing = false
         silentSince = nil

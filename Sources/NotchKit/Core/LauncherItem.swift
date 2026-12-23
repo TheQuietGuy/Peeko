@@ -2,26 +2,31 @@ import Foundation
 
 /// The tiles of the launcher grid, in order, each with its keyboard shortcut (⌃⌥ + key).
 public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
-    case nowPlaying
+    // Things you keep and plan with, a row of the grid.
+    case files
+    case clipboard
+    case scratchpad
+    case reminders
+    case calendar
     case timer
     case stopwatch
-    case calendar
-    case reminders
-    case clipboard
-    case files
-    case scratchpad
-    case mirror
-    case keepAwake
-    case stats
-    case weather
-    case colors
     case countdowns
-    case aiUsage
+    // Sound and the Mac, the second row.
+    case nowPlaying
+    case appVolume
+    case weather
+    case keepAwake
+    case colors
+    case mirror
+    case voiceMemo
+    case stats
+    // Behind More.
+    case visualizer
+    case studio
     case arcade
     case prompter
-    case studio
-    case visualizer
-    case voiceMemo
+    case cleaning
+    case aiUsage
 
     public var id: String { rawValue }
 
@@ -48,6 +53,8 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .studio: "Studio"
         case .visualizer: "Visualizer"
         case .voiceMemo: "Voice Memo"
+        case .cleaning: "Clean Keyboard"
+        case .appVolume: "App Volume"
         }
     }
 
@@ -65,13 +72,19 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .prompter: "Prompter"
         case .visualizer: "Visuals"
         case .voiceMemo: "Memo"
+        case .cleaning: "Clean"
+        case .appVolume: "Volume"
         default: title
         }
     }
 
     /// The name on a grid tile: the one-word name, so eight fit across.
     public var gridTitle: String {
-        self == .aiUsage ? "AI Usage" : shortTitle
+        switch self {
+        case .aiUsage: "AI Usage"
+        case .countdowns: "Days Left"
+        default: shortTitle
+        }
     }
 
     /// The feature a Home view belongs to, so the navigation bar can name where you are.
@@ -94,6 +107,7 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .prompter: .prompter
         case .studio: .studio
         case .visualizer: .visualizer
+        case .appVolume: .appVolume
         }
     }
 
@@ -120,6 +134,8 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .studio: "pianokeys"
         case .visualizer: "waveform"
         case .voiceMemo: "mic.fill"
+        case .cleaning: "keyboard"
+        case .appVolume: "speaker.wave.2.fill"
         }
     }
 
@@ -148,6 +164,8 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .studio: "1"
         case .visualizer: "2"
         case .voiceMemo: "3"
+        case .cleaning: "4"
+        case .appVolume: "5"
         }
     }
 

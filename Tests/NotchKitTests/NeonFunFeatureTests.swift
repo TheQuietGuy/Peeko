@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import SwiftUI
 import Testing
@@ -48,6 +49,30 @@ struct NeonFunFeatureTests {
             #expect(samples.allSatisfy { abs($0) <= 1.2 })
             #expect(samples.contains { abs($0) > 0.01 })
         }
+    }
+
+    /// The audio thread calls the render block: it must not belong to the main actor, or the app
+    /// stops the moment a focus session starts.
+    @Test @MainActor func focusSoundPlaysOffTheMainThread() async throws {
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2))
+        let engine = AVAudioEngine()
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 512)
+        let source = FocusSound.source(.brown, format: format)
+        engine.attach(source)
+        engine.connect(source, to: engine.mainMixerNode, format: format)
+        try engine.start()
+        nonisolated(unsafe) let rendering = engine
+        let loudest: Float = await withCheckedContinuation { done in
+            DispatchQueue.global().async {
+                let buffer = AVAudioPCMBuffer(pcmFormat: rendering.manualRenderingFormat, frameCapacity: 512)!
+                var peak: Float = 0
+                for _ in 0..<20 where (try? rendering.renderOffline(512, to: buffer)) == .success {
+                    for frame in 0..<Int(buffer.frameLength) { peak = max(peak, abs(buffer.floatChannelData![0][frame])) }
+                }
+                done.resume(returning: peak)
+            }
+        }
+        #expect(loudest > 0.001)
     }
 
     @Test func pipShowsHowTheMacIsDoing() {

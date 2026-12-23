@@ -137,7 +137,7 @@ public final class RemindersService {
             items = []
             return
         }
-        let endOfToday = Calendar.current.startOfDay(for: Date()).addingTimeInterval(24 * 3600)
+        let endOfToday = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date())) ?? Date()
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: endOfToday, calendars: nil)
         // EventKit calls back on a background queue, so this closure must not be tied to the main
         // actor (Swift stops the app if it is); only the result hops back.

@@ -66,7 +66,7 @@ struct ClipboardBody: View {
                             if isSearching { closeSearch() } else { openSearch() }
                         }
                         SideButton(symbol: "xmark.bin.fill", label: history.pinnedCount > 0 ? "Clear the history (pinned clips stay)" : "Clear the history") {
-                            withAnimation(.snappy(duration: 0.25)) { model.clipboard.removeAll() }
+                            withAnimation(.snappy(duration: 0.25).gentle) { model.clipboard.removeAll() }
                         }
                         .disabled(history.pinnedCount == history.entries.count)
                         .opacity(history.pinnedCount == history.entries.count ? 0.4 : 1)
@@ -84,7 +84,7 @@ struct ClipboardBody: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(.snappy(duration: 0.25), value: entries.map(\.id))
+            .animation(.snappy(duration: 0.25).gentle, value: entries.map(\.id))
         }
     }
 
@@ -246,10 +246,10 @@ private struct ClipboardCard: View {
                         label: entry.isPinned ? "Unpin" : "Pin, so it stays after you quit",
                         isEnabled: entry.isPinned || model.clipboard.history.canPin
                     ) {
-                        withAnimation(.snappy(duration: 0.25)) { _ = model.clipboard.togglePin(entry.id) }
+                        withAnimation(.snappy(duration: 0.25).gentle) { _ = model.clipboard.togglePin(entry.id) }
                     }
                     CardButton(symbol: "trash", label: "Remove from history") {
-                        withAnimation(.snappy(duration: 0.25)) { model.clipboard.remove(entry.id) }
+                        withAnimation(.snappy(duration: 0.25).gentle) { model.clipboard.remove(entry.id) }
                     }
                 }
                 .padding(.trailing, 7 * s)

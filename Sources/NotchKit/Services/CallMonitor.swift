@@ -387,12 +387,17 @@ public final class CallMonitor {
         var users: [MicUser] = []
         for process in processes where process.pid != ownPID {
             if CallClassifier.shouldIgnore(process.bundleIdentifier) { continue }
-            guard let app = owningApp(of: process.pid) ?? appForHelper(process.bundleIdentifier) else { continue }
+            guard let app = app(forProcess: process.pid, bundleIdentifier: process.bundleIdentifier) else { continue }
             if CallClassifier.shouldIgnore(app.bundleIdentifier) || app.processIdentifier == ownPID { continue }
             guard seen.insert(app.processIdentifier).inserted else { continue }
             users.append(MicUser(app: app, bundleIdentifier: app.bundleIdentifier, pid: app.processIdentifier))
         }
         return users
+    }
+
+    /// The app a person would name for a process that uses sound or the microphone.
+    static func app(forProcess pid: pid_t, bundleIdentifier: String?) -> NSRunningApplication? {
+        owningApp(of: pid) ?? appForHelper(bundleIdentifier)
     }
 
     /// Last resort for helpers whose parent can't be found: "com.google.Chrome.helper" → Chrome.

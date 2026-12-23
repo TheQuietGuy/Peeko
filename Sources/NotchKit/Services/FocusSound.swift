@@ -19,17 +19,52 @@ public enum FocusSoundKind: String, CaseIterable, Sendable, Codable {
 final class FocusSound {
     private var engine: AVAudioEngine?
     private(set) var playing: FocusSoundKind = .off
+    private var configObserver: NSObjectProtocol?
 
     func play(_ kind: FocusSoundKind) {
         guard kind != playing else { return }
+        if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
+        configObserver = nil
         engine?.stop()
         engine = nil
         playing = kind
         guard kind != .off else { return }
         let engine = AVAudioEngine()
         let format = engine.outputNode.inputFormat(forBus: 0)
+        // No output device (it can vanish mid-switch): connecting would stop the app.
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            playing = .off
+            return
+        }
+        let source = Self.source(kind, format: format)
+        engine.attach(source)
+        engine.connect(source, to: engine.mainMixerNode, format: format)
+        do {
+            try engine.start()
+            self.engine = engine
+        } catch {
+            playing = .off
+            return
+        }
+        // Switching to AirPods stops the engine: start again on the new output, after the
+        // notification returns.
+        configObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.playing != .off else { return }
+                let kind = self.playing
+                self.play(.off)
+                self.play(kind)
+            }
+        }
+    }
+
+    /// Built outside the main actor: Swift 6 would otherwise treat the render block as main-actor
+    /// code and stop the app when the audio thread calls it.
+    nonisolated static func source(_ kind: FocusSoundKind, format: AVAudioFormat) -> AVAudioSourceNode {
         var noise = NoiseShaper(kind: kind)
-        let source = AVAudioSourceNode(format: format) { _, _, frames, buffers -> OSStatus in
+        return AVAudioSourceNode(format: format) { _, _, frames, buffers -> OSStatus in
             let list = UnsafeMutableAudioBufferListPointer(buffers)
             for frame in 0..<Int(frames) {
                 let sample = noise.next() * 0.18
@@ -38,14 +73,6 @@ final class FocusSound {
                 }
             }
             return noErr
-        }
-        engine.attach(source)
-        engine.connect(source, to: engine.mainMixerNode, format: format)
-        do {
-            try engine.start()
-            self.engine = engine
-        } catch {
-            playing = .off
         }
     }
 }

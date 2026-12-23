@@ -505,7 +505,7 @@ private struct CoreBars: View {
                 }
             }
         }
-        .animation(.smooth(duration: 0.4), value: loads)
+        .animation(.smooth(duration: 0.4).gentle, value: loads)
         .accessibilityHidden(true)
     }
 }
@@ -551,7 +551,7 @@ struct StatsBar: View {
                 }
             }
         }
-        .animation(.smooth(duration: 0.5), value: share)
+        .animation(.smooth(duration: 0.5).gentle, value: share)
         .accessibilityHidden(true)
     }
 }

@@ -154,6 +154,50 @@ struct AlertView: View {
             }
             .help("You were here before your break. Click to carry on.")
             .accessibilityElement(children: .combine)
+        case .network(let online):
+            AlertRow(cameraGap: cameraGap) {
+                Image(systemName: online ? "wifi" : "wifi.slash")
+                    .notchFont(15 * s, weight: .semibold)
+                    .symbolRenderingMode(.monochrome)
+                    .foregroundStyle(online ? NotchColor.green : NotchColor.red)
+            } trailing: {
+                Text(online ? "Back online" : "No internet")
+                    .foregroundStyle(online ? NotchColor.green : NotchColor.red)
+            }
+            .accessibilityElement(children: .combine)
+        case .restEyes:
+            AlertRow(cameraGap: cameraGap) {
+                HStack(spacing: 6 * s) {
+                    Image(systemName: "eye")
+                        .foregroundStyle(NotchColor.green)
+                    Text("Rest your eyes")
+                }
+            } trailing: {
+                Text("Look far away")
+                    .foregroundStyle(NotchColor.green)
+            }
+            .help("Look at something far away for 20 seconds. Click to skip.")
+            .accessibilityElement(children: .combine)
+        case .hiddenApp(let name, let id):
+            AlertRow(cameraGap: cameraGap) {
+                HStack(spacing: 6 * s) {
+                    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                        Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                            .resizable()
+                            .frame(width: 20 * s, height: 20 * s)
+                    }
+                    Text(name)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            } trailing: {
+                Text("Open anyway")
+                    .foregroundStyle(NotchColor.orange)
+            }
+            .help("Hidden while you focus. Click to allow it until this session ends.")
+            .accessibilityElement(children: .combine)
+        case .cleaning(let until):
+            CleaningView(model: model, until: until)
         case .shortcut(let name, let succeeded):
             AlertRow(cameraGap: cameraGap) {
                 HStack(spacing: 6 * s) {
@@ -243,9 +287,40 @@ private struct WavingHand: View {
     }
 }
 
+/// The keyboard is off: how long is left, and the way out (the mouse still works).
+private struct CleaningView: View {
+    let model: IslandModel
+    let until: Date
+    @Environment(\.notchScale) private var s
+
+    var body: some View {
+        HStack(spacing: 12 * s) {
+            Image(systemName: "keyboard")
+                .notchFont(24 * s, weight: .semibold)
+                .foregroundStyle(NeonPalette.cyan)
+                .frame(width: 44 * s)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Keyboard locked")
+                    .notchFont(12 * s, weight: .medium)
+                    .foregroundStyle(NotchColor.secondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(timerInterval: Date.now...max(until, .now), countsDown: true)
+                    .numeral(size: 26 * s, weight: .semibold)
+                    .foregroundStyle(.white)
+            }
+            Spacer(minLength: 8 * s)
+            Button("Unlock") { model.dismissAlert() }
+                .buttonStyle(QuickActionStyle(tint: NeonPalette.cyan, scale: s, width: 84 * s))
+        }
+        .padding(.horizontal, 20 * s)
+    }
+}
+
 private struct TimerFinishedView: View {
     let model: IslandModel
     @Environment(\.notchScale) private var s
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static func headline(_ mode: TimerMode) -> LocalizedStringKey {
         switch mode {
@@ -261,7 +336,7 @@ private struct TimerFinishedView: View {
             Image(systemName: "bell.fill")
                 .notchFont(24 * s, weight: .semibold)
                 .foregroundStyle(mode.tint)
-                .phaseAnimator([0.0, -16, 14, -10, 8, 0, 0, 0]) { bell, angle in
+                .phaseAnimator(reduceMotion ? [0.0] : [0.0, -16, 14, -10, 8, 0, 0, 0]) { bell, angle in
                     bell.rotationEffect(.degrees(angle), anchor: .top)
                 } animation: { _ in
                     .easeInOut(duration: 0.11)
@@ -322,7 +397,7 @@ struct DropView: View {
             }
             .padding(edge)
         }
-        .animation(.spring(duration: 0.3, bounce: 0.35), value: model.targetedZone)
+        .animation(.spring(duration: 0.3, bounce: 0.35).gentle, value: model.targetedZone)
     }
 }
 
@@ -426,7 +501,7 @@ private struct LevelBar: View {
                     .frame(width: geometry.size.width * min(max(value, 0), 1))
             }
         }
-        .animation(.spring(duration: 0.2, bounce: 0), value: value)
+        .animation(.spring(duration: 0.2, bounce: 0).gentle, value: value)
     }
 }
 

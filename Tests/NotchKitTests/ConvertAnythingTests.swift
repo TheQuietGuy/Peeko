@@ -19,9 +19,10 @@ struct ConvertAnythingTests {
         }
         #expect(formats("song.mp3") == [.m4a, .wav, .aiff])
         #expect(formats("take.aif") == [.m4a, .wav], "AIF is AIFF already")
-        #expect(formats("clip.mov") == [.m4a, .mp4], "a video's sound on its own, or the other container")
-        #expect(formats("notes.docx") == [.rtf, .html, .txt, .odt])
-        #expect(formats("page.htm") == [.docx, .rtf, .txt, .odt])
+        #expect(formats("notes.docx") == [.rtf, .html, .txt, .odt, .pdf])
+        #expect(formats("page.htm") == [.docx, .rtf, .txt, .odt, .pdf])
+        #expect(formats("report.pdf") == [.docx, .rtf, .html, .txt, .odt])
+        #expect(formats("photo.jpg").contains(.pdf))
         #expect(formats("archive.zip").isEmpty)
     }
 
@@ -73,32 +74,5 @@ struct ConvertAnythingTests {
         let png = try FileConverter.convert(at: jpeg, to: .png, destinationFolder: dir)
         let properties = CGImageSourceCopyPropertiesAtIndex(CGImageSourceCreateWithURL(png as CFURL, nil)!, 0, nil) as? [CFString: Any]
         #expect(properties?[kCGImagePropertyOrientation] as? Int == 6)
-    }
-
-    @Test func aVideoChangesContainerWithoutReencoding() async throws {
-        let dir = try folder()
-        let mp4 = dir.appendingPathComponent("Clip.mp4")
-        let writer = try AVAssetWriter(outputURL: mp4, fileType: .mp4)
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 64,
-        ])
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
-        writer.add(input)
-        #expect(writer.startWriting())
-        writer.startSession(atSourceTime: .zero)
-        for frame in 0..<10 {
-            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
-            var buffer: CVPixelBuffer?
-            CVPixelBufferCreate(nil, 64, 64, kCVPixelFormatType_32BGRA, nil, &buffer)
-            adaptor.append(buffer!, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 10))
-        }
-        input.markAsFinished()
-        await writer.finishWriting()
-        #expect(writer.status == .completed)
-
-        let mov = try FileConverter.convert(at: mp4, to: .mov, destinationFolder: dir)
-        #expect(mov.pathExtension == "mov")
-        let tracks = try await AVURLAsset(url: mov).loadTracks(withMediaType: .video)
-        #expect(tracks.count == 1)
     }
 }

@@ -35,10 +35,6 @@ public struct ReleaseInfo: Equatable, Sendable {
     public var signedManifest: URL? = nil
     public var page: URL
 
-    public static func == (lhs: ReleaseInfo, rhs: ReleaseInfo) -> Bool {
-        lhs.version == rhs.version && lhs.diskImage == rhs.diskImage && lhs.checksum == rhs.checksum && lhs.page == rhs.page && lhs.signedManifest == rhs.signedManifest
-    }
-
     public static let diskImageName = "DynamicNotch.dmg"
 
     /// URLs received from the release API are metadata, not a trust anchor. Keep fallback

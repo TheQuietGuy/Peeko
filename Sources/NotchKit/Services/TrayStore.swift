@@ -28,8 +28,11 @@ public final class TrayStore {
     /// Quick Look thumbnails, filled in lazily.
     public private(set) var thumbnails: [UUID: NSImage] = [:]
     public private(set) var statusMessage: String?
-    /// True while a .zip, PDF or converted copy is being made, so it isn't started twice.
+    /// True while a tool is making something, so it isn't started twice.
     public private(set) var isWorking = false
+    /// What the last tool made, and anything it has to read, like the text in a picture.
+    public private(set) var toolFiles: [URL] = []
+    public private(set) var toolText: String?
 
     public static let capacity = 30
 
@@ -77,59 +80,44 @@ public final class TrayStore {
 
     public func reportFailure(_ message: String) { statusMessage = message }
 
-    /// Files on disk, in the order shown: what Zip and Merge PDF work on. Web links are left out.
+    /// Files on disk, in the order shown: what the tools work on. Web links are left out.
     public var files: [URL] {
         ordered.filter { $0.sourceURL?.isFileURL != false }.map(\.url)
     }
 
-    /// Merge PDF needs at least two PDFs or images.
-    public var canMergePDF: Bool { files.filter(TrayActions.canMerge).count >= 2 }
-
     /// Compresses these files into one .zip next to the first, and adds it to the tray.
     public func zip(_ urls: [URL]) {
-        run("Couldn't make the .zip.") { try TrayActions.zip(urls) }
+        run(.zip, on: urls)
     }
 
-    /// Joins the tray's PDFs and images into one PDF next to the first, and adds it to the tray.
-    public func mergePDFs() {
-        let urls = files
-        run("Couldn't make the PDF.") { try TrayActions.mergePDF(urls) }
-    }
-
-    /// Makes a file off the main thread, then adds it, or says what went wrong.
-    private func run(_ failure: String, _ make: @escaping @Sendable () throws -> URL) {
+    /// Runs a tool off the main thread, adds what it made to the tray, and keeps what there is to
+    /// say about it. The originals are never changed.
+    public func run(_ tool: FileTool, on urls: [URL], values: [String] = []) {
         guard !isWorking else { return }
         isWorking = true
+        clearToolResult()
         Task {
-            let result = await Task.detached(priority: .userInitiated) { Result { try make() } }.value
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<FileToolRunner.Output, Error> in
+                do { return .success(try await FileToolRunner.run(tool, on: urls, values: values)) } catch { return .failure(error) }
+            }.value
             isWorking = false
             switch result {
-            case .success(let url): add([url])
-            case .failure: statusMessage = failure
+            case .success(let output):
+                toolFiles = output.files
+                toolText = output.text
+                if !output.files.isEmpty { add(output.files) }
+            case .failure(let error):
+                statusMessage = error.localizedDescription
             }
         }
     }
 
-    /// Saves a copy in another format beside the original (or in Downloads), and adds the copy
-    /// to the tray. The original is never changed. Pictures, sound and video convert off the main
-    /// thread; documents on it, since AppKit reads HTML with WebKit.
-    public func convert(_ item: Item, to format: FileExportFormat) {
-        let source = item.url
-        let failure = "Couldn't save the \(format.displayName) copy."
-        if format.kind == .document {
-            guard !isWorking else { return }
-            do {
-                add([try FileConverter.convert(at: source, to: format, destinationFolder: TrayActions.outputFolder(for: source))])
-            } catch {
-                statusMessage = failure
-            }
-            return
-        }
-        run(failure) {
-            try FileConverter.convert(at: source, to: format, destinationFolder: TrayActions.outputFolder(for: source))
-        }
+    /// Forgets the last tool's result.
+    public func clearToolResult() {
+        toolFiles = []
+        toolText = nil
+        statusMessage = nil
     }
-
 
     // MARK: Changes
 
@@ -202,15 +190,23 @@ public final class TrayStore {
         savePinned()
     }
 
-    /// Drops items whose files were moved or deleted since they were added.
+    /// Drops items whose files were moved or deleted since they were added. A pinned file that was
+    /// renamed or moved is followed, unless it went to the Trash.
     public func pruneMissing() {
-        let kept = items.filter { fileManager.fileExists(atPath: $0.url.path) }
-        guard kept.count != items.count else { return }
+        guard items.contains(where: { !fileManager.fileExists(atPath: $0.url.path) }) else { return }
+        let bookmarks = savedPins().reduce(into: [UUID: Data]()) { $0[$1.id] = $1.bookmark }
+        let kept = items.compactMap { item -> Item? in
+            if fileManager.fileExists(atPath: item.url.path) { return item }
+            var stale = false
+            guard item.isPinned, let url = bookmarks[item.id].flatMap({ try? URL(resolvingBookmarkData: $0, bookmarkDataIsStale: &stale) }),
+                  fileManager.fileExists(atPath: url.path), !url.pathComponents.contains(".Trash") else { return nil }
+            return Item(id: item.id, url: url, addedAt: item.addedAt, sourceURL: url, isPinned: true)
+        }
         let keptIDs = Set(kept.map(\.id))
-        let lostPin = items.contains { $0.isPinned && !keptIDs.contains($0.id) }
         thumbnails = thumbnails.filter { keptIDs.contains($0.key) }
+        let changedPins = items.filter(\.isPinned) != kept.filter(\.isPinned)
         items = kept
-        if lostPin { savePinned() }
+        if changedPins { savePinned() }
     }
 
     private func deleteShortcut(_ item: Item) {
@@ -241,11 +237,15 @@ public final class TrayStore {
         }
     }
 
+    private func savedPins() -> [PinnedRecord] {
+        defaults?.data(forKey: Self.pinnedKey).flatMap { try? JSONDecoder().decode([PinnedRecord].self, from: $0) } ?? []
+    }
+
     /// Brings back last session's pins. A file that's gone is dropped; one that was moved or
     /// renamed is followed through its bookmark.
     private func restorePinned() {
-        guard let data = defaults?.data(forKey: Self.pinnedKey),
-              let records = try? JSONDecoder().decode([PinnedRecord].self, from: data) else { return }
+        let records = savedPins()
+        guard !records.isEmpty else { return }
         var restored: [Item] = []
         for record in records.prefix(Self.capacity) {
             if let web = record.webURL {

@@ -56,7 +56,7 @@ struct ColorsPanelBody: View {
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
                 }
             }
-            .animation(.spring(duration: 0.35, bounce: 0.3), value: colors)
+            .animation(.spring(duration: 0.35, bounce: 0.3).gentle, value: colors)
         }
         .padding(.top, 4 * s)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -152,7 +152,7 @@ struct CountdownsPanelBody: View {
                 .buttonStyle(.plain)
             }
             .padding(.top, 4 * s)
-            .animation(.spring(duration: 0.4, bounce: 0.2), value: model.picks.countdowns)
+            .animation(.spring(duration: 0.4, bounce: 0.2).gentle, value: model.picks.countdowns)
     }
 
     private func card(_ item: Countdown, now: Date) -> some View {

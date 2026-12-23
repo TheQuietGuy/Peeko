@@ -10,7 +10,8 @@ public final class DownloadsWatcher {
 
     private let folder: URL
     private var source: DispatchSourceFileSystemObject?
-    private var known: Set<String> = []
+    /// Every name in the folder with the file's number on the disk, which a rename keeps.
+    private var known: [String: UInt64] = [:]
     private var checkTask: Task<Void, Never>?
     private var opening: Task<Void, Never>?
 
@@ -27,15 +28,15 @@ public final class DownloadsWatcher {
         // the person answers, so it happens off the main thread: the notch keeps working while
         // the question is up.
         opening = Task { [weak self] in
-            let (names, descriptor) = await Task.detached {
-                (Self.names(in: folder), open(folder.path, O_EVTONLY))
+            let (files, descriptor) = await Task.detached {
+                (Self.files(in: folder), open(folder.path, O_EVTONLY))
             }.value
             guard let self, self.opening != nil, !Task.isCancelled else {
                 if descriptor >= 0 { close(descriptor) }
                 return
             }
             self.opening = nil
-            self.known = Set(names)
+            self.known = files
             self.watch(descriptor)
         }
     }
@@ -70,9 +71,9 @@ public final class DownloadsWatcher {
     }
 
     private func check() {
-        let current = names()
-        let fresh = current.filter { !known.contains($0) && DownloadRules.isFinishedName($0) }
-        known = Set(current)
+        let current = Self.files(in: folder)
+        let fresh = DownloadRules.arrived(current, known: known)
+        known = current
         var waiting = false
         for name in fresh {
             let url = folder.appendingPathComponent(name)
@@ -80,19 +81,19 @@ public final class DownloadsWatcher {
                 onFinished?(url)
             } else {
                 // Still being written: forget it and look again shortly.
-                known.remove(name)
+                known[name] = nil
                 waiting = true
             }
         }
         if waiting { scheduleCheck() }
     }
 
-    private func names() -> [String] {
-        Self.names(in: folder)
-    }
-
-    nonisolated private static func names(in folder: URL) -> [String] {
-        (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+    nonisolated private static func files(in folder: URL) -> [String: UInt64] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return Dictionary(uniqueKeysWithValues: names.map { name in
+            var info = stat()
+            return (name, lstat(folder.appendingPathComponent(name).path, &info) == 0 ? info.st_ino : 0)
+        })
     }
 }
 
@@ -103,6 +104,12 @@ public enum DownloadRules {
     public static func isFinishedName(_ name: String) -> Bool {
         guard !name.hasPrefix("."), !name.isEmpty else { return false }
         return !partialExtensions.contains((name as NSString).pathExtension.lowercased())
+    }
+
+    /// Finished names that weren't there before, leaving out a finished file that was only renamed.
+    static func arrived(_ current: [String: UInt64], known: [String: UInt64]) -> [String] {
+        let finished = Set(known.filter { isFinishedName($0.key) && $0.value != 0 }.values)
+        return current.filter { known[$0.key] == nil && isFinishedName($0.key) && !finished.contains($0.value) }.map(\.key)
     }
 
     /// Exists and wasn't modified in the last second.

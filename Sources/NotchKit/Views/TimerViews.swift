@@ -84,10 +84,10 @@ struct SlidingRuler: View {
                         if abs(drag.translation.width) < 2 {
                             // A click: jump to the tick under the pointer.
                             let tapped = Int(clamp(Double(value) + Double((drag.location.x - center) / spacing)).rounded())
-                            withAnimation(.spring(duration: 0.45, bounce: 0.2)) { onChange(tapped) }
+                            withAnimation(.spring(duration: 0.45, bounce: 0.2).gentle) { onChange(tapped) }
                             return
                         }
-                        withAnimation(.spring(duration: 0.35, bounce: 0.25)) { dragValue = nil }
+                        withAnimation(.spring(duration: 0.35, bounce: 0.25).gentle) { dragValue = nil }
                     },
                 including: isEnabled ? .all : .none
             )
@@ -187,7 +187,7 @@ struct TimerPanelBody: View {
             HStack(spacing: 4 * s) {
                 ForEach(TimerPanelMode.allCases, id: \.self) { option in
                     ModeTab(title: option.title, isSelected: option == mode) {
-                        withAnimation(.spring(duration: 0.3, bounce: 0.2)) { model.timerPanelMode = option }
+                        withAnimation(.spring(duration: 0.3, bounce: 0.2).gentle) { model.timerPanelMode = option }
                     }
                 }
                 Spacer(minLength: 8 * s)
@@ -216,7 +216,7 @@ struct TimerPanelBody: View {
                         .contentTransition(.numericText())
                         .lineLimit(1)
                         .fixedSize()
-                        .animation(.snappy(duration: 0.2), value: bigText(mode))
+                        .animation(.snappy(duration: 0.2).gentle, value: bigText(mode))
                     if mode == .focus {
                         Text("then a \(model.settings.breakMinutes) min break")
                             .notchFont(10 * s, weight: .medium)
@@ -298,7 +298,7 @@ private struct StartButtonStyle: ButtonStyle {
             .frame(height: 34 * scale)
             .background(Capsule().fill(NotchColor.orange.opacity(configuration.isPressed ? 0.32 : 0.22)))
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .animation(.spring(duration: 0.2, bounce: 0.4), value: configuration.isPressed)
+            .animation(.spring(duration: 0.2, bounce: 0.4).gentle, value: configuration.isPressed)
     }
 }
 

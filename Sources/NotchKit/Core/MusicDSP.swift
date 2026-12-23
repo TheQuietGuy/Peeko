@@ -293,3 +293,21 @@ public struct DrumPattern: Equatable, Sendable, Codable {
     public mutating func set(_ sound: DrumSound, step: Int) { rows[sound.rawValue] |= (1 << step) }
     public mutating func clear() { rows = [0, 0, 0, 0] }
 }
+
+/// Notices when a listener has heard nothing for too long: half a minute, or a few seconds when
+/// it's only checking whether sound came back.
+struct SilenceWatch {
+    var isRetry = false
+    private var since: TimeInterval?
+
+    mutating func isTooLong(silent: Bool, at time: TimeInterval) -> Bool {
+        guard silent else {
+            since = nil
+            isRetry = false
+            return false
+        }
+        let start = since ?? time
+        since = start
+        return time - start >= (isRetry ? 3 : 30)
+    }
+}

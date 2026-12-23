@@ -36,7 +36,7 @@ struct GlassSurface: View, Animatable {
                     .stroke(songColor.opacity(0.6), lineWidth: 1)
                     .shadow(color: songColor.opacity(0.6), radius: 12, y: 3)
                     .placed(in: layout.pill)
-                    .transition(.opacity.animation(.smooth(duration: 0.6)))
+                    .transition(.opacity.animation(.smooth(duration: 0.6).gentle))
             }
             if prepared || amount > 0.001 {
                 glass

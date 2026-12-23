@@ -6,6 +6,51 @@ Notch until 1.4.0), newest first. The format follows
 [Semantic Versioning](https://semver.org/): new features bump the middle number, fixes bump the
 last one.
 
+## [Unreleased]
+
+## [3.3.0] - 2026-12-21 — Pip has feelings
+
+### Added
+- Thirteen new faces for Pip, each tied to something real: follows a file you drag, hearts when you rest the pointer on it, a hop for the charger, headphones, a coming meeting, a timer you stopped, a break you took, a shortcut that failed or a lost connection, a muted microphone, music, freezing weather, late nights and quiet minutes. See them all in Settings › Appearance › Pip's faces.
+- Hide While Focusing: pick apps to keep out of sight during a focus session. They keep running, and "Open anyway" on the notch lets one through. Settings › Activities & Alerts.
+- Rest your eyes: a nudge to look far away every 20 to 60 minutes. It waits for a pause in your typing, stays quiet during calls and timers, and counts time away as a break. Off until you turn it on.
+- App Volume (⌃⌥5): turn one app down or mute it, from a list of the apps playing sound. An app at 100% is left alone. If Peeko quits, crashes or you switch to AirPods or another output, the app's own sound comes back at once; after a switch Peeko then turns it down again there. Volumes go back to 100% when Peeko quits. Needs macOS 14.4 and System Audio access.
+- Clean Keyboard (⌃⌥4): locks the keyboard for up to a minute so you can wipe it. Unlock with the mouse. Needs Accessibility access.
+- Internet alerts: the notch says when the connection drops and when it's back. Short drops are ignored.
+- Export and import your settings (Settings › General › Backup), without notes, clips, history or sign-ins.
+- File tools: drop files of one kind on the notch and the likeliest jobs are there by name, such as Convert, Compress Image and Remove Background, with All Tools for the rest. With several files, the wand on each one works on that file alone. Results are saved beside the original, which is never changed, and nothing is uploaded.
+  - Video: convert (MP4, MOV, H.264, HEVC), compress, resize, trim, change speed, mute, replace the sound, merge, make a GIF, extract frames or sound.
+  - Sound: convert to M4A, WAV or AIFF, and trim.
+  - Pictures: convert (also to PDF), compress, resize, rotate or flip, trim empty edges, watermark, remove the background, remove metadata, read the text.
+  - PDF: convert to Word, RTF, HTML, OpenDocument or plain text (the text, not the layout), compress, turn into images, merge, split, extract, delete or reorder pages, add or remove a password, read the text (scans too).
+  - Documents: Word, RTF, HTML, Markdown, text and OpenDocument to each other or to PDF.
+  - Any file: rename copies, zip, unzip. Text: word counter, change case, QR code.
+
+### Changed
+- Every tool by name, no shortcuts needed: the grid button now says Tools, the grid opens on what you use most with More for the rest, and an Edit button picks the ones beside Home (holding a tile still works). Right-click a tile to open it or keep it beside Home.
+- A Tools list when you right-click the notch, and in the menu bar menu, where it replaces the separate Stats and Weather items.
+- Zip, Clear and All Tools in the tray have names instead of only icons. Right-click a file for its likeliest jobs.
+- Lighter: live music bars do about half the drawing, and the song's key is worked out twice a second instead of thirty times.
+- Moving the pointer over the tool grid takes about half the work in Dot Matrix, where long names shrink to fit. Long names there, like Clipboard, are no longer cut off.
+- Live music bars stop listening after half a minute of silence, which could keep the Mac from sleeping, and check again now and then.
+- The check for voice notes in WhatsApp and Telegram runs only while one of them is open and the display is awake.
+- More motion where it says something: the marker in the top bar slides to the page you open, file tools slide in and back out, the tray gives a little under a file that lands, and ticks, finished tools and the charger's bolt hop once.
+- Buttons press without a wobble.
+- Reduce Motion now covers the panels too: springs become a short ease and slides become fades.
+- A mouse wheel moves the rows that run sideways (file tools, files, clips, countdowns). File tools fade out at the edge when there are more. Trackpad swipes are unchanged.
+
+### Fixed
+- Renaming or moving a pinned file no longer drops it from the tray.
+- A full to-do list makes room by removing the oldest finished item, never an open one. With 50 open ones it keeps what you typed instead.
+- A coding assistant's question that you set aside comes back when the notch closes by itself.
+- Renaming a file in Downloads is no longer announced as a finished download.
+- Large, smooth GIFs are kept short enough not to fill the memory.
+- An update cleans up after itself, and reminders late on the day the clocks go back are shown.
+- Focus sound (brown or pink noise) no longer crashes Peeko when a focus session starts, and it carries on when you switch to AirPods or another output.
+- A voice memo is saved if Peeko quits while recording, and automatic updates wait for a memo or a file tool to finish.
+- Converting a file no longer hides behind a faint button that showed only under the pointer.
+- Merge into PDF makes photo pages paper-sized instead of metres tall, and says so when a file is locked or can't be read instead of leaving it out.
+
 ## [3.2.0] - 2026-12-12 — Pick up where you left off
 
 ### Added

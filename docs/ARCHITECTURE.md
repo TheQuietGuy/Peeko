@@ -34,11 +34,17 @@ Sources/
     │   │                           Text from images, reads copied pictures' text (Vision, offline)
     │   ├── SystemAudioTap          Core Audio tap for Live music bars (macOS 14.2+), only while
     │   │                           music plays; measures levels in memory, records nothing
+    │   ├── AppVolumeService        Each app's volume (macOS 14.4+): which apps play, and one tap for
+    │   │                           each app that's turned down, none for the rest
+    │   ├── AppVolumeTap            Plays one app quieter while macOS holds its own sound back
     │   ├── NotesStore              The Notes scratchpad with its formatting (RTF), saved to preferences
     │   ├── TodoStore               The elongated layout's to-do list, saved to preferences
     │   ├── CalendarService         EventKit: next event and 5-minute heads-ups
     │   ├── StatsService            CPU, memory, disk and network every 2 s, only while Stats is on
     │   ├── ShortcutsService        Lists and runs Shortcuts through /usr/bin/shortcuts
+    │   ├── NetworkMonitor          Tells the notch when the internet drops and returns
+    │   ├── FocusGuard              Hides the apps you picked while a focus session runs
+    │   ├── KeyboardLock            Swallows key presses for up to a minute (Clean Keyboard)
     │   └── LevelMonitor            Volume (Core Audio) and brightness (DisplayServices) changes
     ├── Island/
     │   ├── IslandModel             Single source of truth: state, gestures, alerts
@@ -62,8 +68,39 @@ Sources/
 5. `IslandWindowController` feeds pointer positions back into the model and lets the panel take
    the mouse only where the shape is.
 6. `SettingsStore` saves the shortcuts beside Home, in the order they were added; the grid's
-   edit mode (hold a tile) adds and removes them. `IslandModel.featureShortcuts` hides any whose feature is
+   edit mode (Edit, or hold a tile) adds and removes them. `IslandModel.featureShortcuts` hides any whose feature is
    switched off, and both the shortcuts and the grid open features through `IslandModel.open(_:)`.
+
+## Staying light
+
+- The music bars are Core Animation layers; `AudioSpectrumAnalyzer` publishes every other update to
+  them. The Visualizer's bands update only while its page is open.
+- `SilenceWatch` ends listening after 30 s of silence and tries again every 30 s. A running tap keeps
+  the Mac awake, so never leave one on that hears nothing.
+- Prefer a system notification to a timer. Where macOS has none (clipboard, voice notes), give the
+  timer a tolerance and skip it when nobody can see the result.
+
+## App volume
+
+macOS has no volume per app, so `AppVolumeTap` takes the app's sound from a Core Audio process
+tap, plays it back quieter and has macOS hold the original back. A mistake here silences
+someone's Mac, so these rules matter more than the code around them:
+
+- **The tap is `mutedWhenTapped`, never `muted`.** macOS holds the original back only while Peeko
+  is reading, so quitting, a crash and a force quit all let go of it without any code running
+  (measured on macOS 27.3: full sound 21 to 31 ms later).
+- **The tap is bound to one output device.** When the app moves to another output the tap stops
+  applying to it. A tap on the process alone keeps it silent there.
+- **It listens before it mutes.** Without System Audio access macOS delivers silence, so the first
+  tap is `unmuted` and the muting one replaces it once a sound was really heard.
+- **It reads only the last input stream**, the tap. The ones before it are the output's own
+  inputs, such as a headset's microphone, and are switched off.
+- **After 30 s of quiet** the tap is rebuilt waiting for the app's next sound (tap auto-start), so
+  a paused app doesn't keep the Mac awake.
+
+Known limit: a Peeko that's suspended whole (a debugger, `kill -STOP`) still counts as reading,
+so its turned-down apps stay silent until it continues or is killed. A stuck main thread is
+fine: the audio runs on its own queue.
 
 ## Debug commands
 

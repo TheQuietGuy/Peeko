@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: Launcher
 
 /// Everything the notch can do as a grid of tiles, each with its ⌃⌥ shortcut on hover: eight to a row,
-/// two rows to a page. More tiles make more pages, scrolled through with dots on the right.
+/// two rows to a page. More tiles make more pages, turned by scrolling or with More on the right.
 struct LauncherBody: View {
     let model: IslandModel
     @State private var page: Int? = 0
@@ -11,9 +11,11 @@ struct LauncherBody: View {
     @Environment(\.notchScale) private var s
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Seven across, so every feature fits on one page and nothing hides on a second.
+    /// Eight across, so names never truncate.
     nonisolated static let columns = 8
     nonisolated static let rowsPerPage = 2
+    /// A name takes the first size that fits its tile. The last fits every name in every theme.
+    nonisolated static let nameSizes: [CGFloat] = [11.5, 10.5, 9.5, 8.5, 7.6, 6.9]
 
     private var selected: [LauncherItem] { model.featureShortcuts }
     private var atCapacity: Bool { selected.count >= SettingsStore.maximumFeatureShortcuts }
@@ -26,7 +28,7 @@ struct LauncherBody: View {
 
         VStack(spacing: 0) {
             GeometryReader { geometry in
-                HStack(spacing: 10 * s) {
+                HStack(spacing: 6 * s) {
                     ScrollView(.vertical, showsIndicators: false) {
                         LazyVStack(spacing: 0) {
                             ForEach(pages.indices, id: \.self) { index in
@@ -42,7 +44,7 @@ struct LauncherBody: View {
                                         // Tiles pop in left to right, row by row, as the grid opens.
                                         .scaleEffect(appeared || reduceMotion ? 1 : 0.8)
                                         .opacity(appeared || reduceMotion ? 1 : 0)
-                                        .animation(.spring(duration: 0.4, bounce: 0.25).delay(Double(order) * 0.018), value: appeared)
+                                        .animation(.spring(duration: 0.4, bounce: 0.25).gentle.delay(Double(order) * 0.018), value: appeared)
                                     }
                                 }
                                 .frame(height: geometry.size.height, alignment: .top)
@@ -54,49 +56,50 @@ struct LauncherBody: View {
                     .scrollTargetBehavior(.paging)
                     .scrollPosition(id: $page)
                     if pages.count > 1 {
-                        PageDots(count: pages.count, current: page ?? 0) { index in
-                            withAnimation(.smooth(duration: 0.35)) { page = index }
+                        MoreButton(count: pages.count, current: page ?? 0) { index in
+                            withAnimation(.smooth(duration: 0.35).gentle) { page = index }
                         }
                     }
                 }
             }
         }
-        .animation(.spring(duration: 0.35, bounce: 0.2), value: isEditing)
-        .animation(.spring(duration: 0.35, bounce: 0.2), value: selected)
+        .animation(.spring(duration: 0.35, bounce: 0.2).gentle, value: isEditing)
+        .animation(.spring(duration: 0.35, bounce: 0.2).gentle, value: selected)
         .accessibilityIdentifier("feature-shortcut-editor")
         .onAppear { appeared = true }
     }
 
-    /// Tiles split into pages of fourteen.
+    /// Tiles split into pages of sixteen.
     nonisolated static func pages(_ items: [LauncherItem]) -> [[LauncherItem]] {
         let size = columns * rowsPerPage
         return stride(from: 0, to: max(items.count, 1), by: size).map { Array(items[$0..<min($0 + size, items.count)]) }
     }
 }
 
-/// A dot per page, the current one bright, like the iPhone's page dots turned on their side.
-private struct PageDots: View {
+/// Turns the page, named so it's plain there's more: a tall button on the grid's right edge.
+private struct MoreButton: View {
     let count: Int
     let current: Int
     let select: (Int) -> Void
+    @State private var isHovering = false
     @Environment(\.notchScale) private var s
 
     var body: some View {
-        VStack(spacing: 8 * s) {
-            ForEach(0..<count, id: \.self) { index in
-                Button { select(index) } label: {
-                    Circle()
-                        .fill(Color.white.opacity(index == current ? 0.9 : 0.3))
-                        .frame(width: 6 * s, height: 6 * s)
-                        .frame(width: 14 * s, height: 14 * s)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(PressableButtonStyle())
-                .accessibilityLabel(Text("Page \(index + 1) of \(count)"))
+        let isLast = current >= count - 1
+        Button { select(isLast ? 0 : current + 1) } label: {
+            VStack(spacing: 5 * s) {
+                Image(systemName: isLast ? "chevron.up" : "chevron.down").notchFont(12 * s, weight: .semibold)
+                Text(isLast ? "Back" : "More").notchFont(11 * s, weight: .medium).fixedSize()
             }
+            .foregroundStyle(.white.opacity(isHovering ? 1 : 0.7))
+            .frame(width: 34 * s)
+            .frame(maxHeight: .infinity)
+            .background(NotchStyle.card(s).fill(isHovering ? NotchStyle.cardHover : .clear))
+            .contentShape(NotchStyle.card(s))
         }
-        .animation(.smooth(duration: 0.25), value: current)
-        .frame(maxHeight: .infinity)
+        .buttonStyle(PressableButtonStyle())
+        .onHover { isHovering = $0 }
+        .accessibilityLabel(Text(isLast ? "Back to the first tools" : "More tools"))
     }
 }
 
@@ -120,12 +123,17 @@ private struct LauncherTile: View {
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(Self.tint(item))
                     .frame(height: 24 * s)
-                Text(item.gridTitle)
-                    .notchFont(11.5 * s, weight: .medium)
-                    .foregroundStyle(.white.opacity(0.92))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .padding(.top, 7 * s)
+                // Fixed sizes to pick from, not minimumScaleFactor: that lays the name out again
+                // on every frame of the hover fade, half of what moving over the grid cost.
+                ViewThatFits(in: .horizontal) {
+                    ForEach(LauncherBody.nameSizes, id: \.self) { size in
+                        Text(item.gridTitle)
+                            .notchFont(size * s, weight: .medium)
+                            .lineLimit(1)
+                    }
+                }
+                .foregroundStyle(.white.opacity(0.92))
+                .padding(.top, 7 * s)
                 if model.settings.keyboardShortcutsEnabled {
                     Text(item.shortcutLabel)
                         .notchFont(9.5 * s, weight: .regular)
@@ -136,7 +144,7 @@ private struct LauncherTile: View {
                         .opacity(isHovering ? 1 : 0)
                 }
             }
-            .padding(.horizontal, 3 * s)
+            .padding(.horizontal, 1.5 * s)
             .frame(maxWidth: .infinity)
             .frame(height: IslandMetrics.Nook.launcherTile * s)
             .background(NotchStyle.card(s).fill(isHovering ? NotchStyle.cardHover : NotchStyle.cardFill))
@@ -162,13 +170,21 @@ private struct LauncherTile: View {
             .contentShape(NotchStyle.card(s))
             .animation(.easeOut(duration: 0.15), value: isHovering)
         }
-        // Click to open (or, while editing, add or remove); hold any tile to start editing the
-        // shortcuts beside Home.
+        // Click to open (or, while editing, add or remove); Edit at the top, or holding
+        // any tile, starts editing the shortcuts beside Home.
         .modifier(ClickNotHold(onHold: startEditing, onClick: activate))
         .onHover { isHovering = $0 }
         .help(isEditing
               ? (isSelected ? "Remove \(item.title) from the shortcuts" : (atCapacity ? "Remove a shortcut before adding another" : "Add \(item.title) beside Home"))
-              : "\(Self.help(item, live: live)) Hold to pick your shortcuts.")
+              : Self.help(item, live: live))
+        .contextMenu {
+            Button("Open \(item.title)") { model.open(item) }
+            if isSelected {
+                Button("Remove from Beside Home") { model.settings.removeFeatureShortcut(item) }
+            } else {
+                Button("Keep Beside Home") { model.addFeatureShortcut(item) }.disabled(atCapacity)
+            }
+        }
         .accessibilityLabel(Text(item.title))
         .accessibilityValue(Text(isEditing ? (isSelected ? "In shortcuts" : "") : (live ? "On" : "")))
     }
@@ -214,6 +230,7 @@ private struct LauncherTile: View {
         case .studio: NeonPalette.violet
         case .visualizer: NeonPalette.pink
         case .voiceMemo: NotchColor.red
+        case .cleaning: NeonPalette.cyan
         default: .white
         }
     }
@@ -221,7 +238,9 @@ private struct LauncherTile: View {
     static func help(_ item: LauncherItem, live: Bool) -> String {
         switch item {
         case .keepAwake: live ? String(localized: "Your Mac won't sleep. Click to turn off.") : String(localized: "Stop your Mac from going to sleep")
+        case .cleaning: String(localized: "Lock the keyboard for a minute so you can wipe it. The power button still works.")
         case .stats: String(localized: "CPU, memory, GPU, battery, network and the busiest apps")
+        case .appVolume: String(localized: "Turn one app down or mute it")
         case .aiUsage: live ? String(localized: "AI agent usage is showing in the notch. Click to turn off.") : String(localized: "Show AI agent usage in the notch")
         default: ""
         }
@@ -262,7 +281,7 @@ struct RemindersPanelBody: View {
                         VStack(alignment: .leading, spacing: 2 * s) {
                             ForEach(reminders.items) { item in
                                 ReminderRow(item: item) {
-                                    withAnimation(.spring(duration: 0.35, bounce: 0.2)) { reminders.complete(item) }
+                                    withAnimation(.spring(duration: 0.35, bounce: 0.2).gentle) { reminders.complete(item) }
                                     Haptics.perform(enabled: model.settings.hapticsEnabled)
                                 }
                                 .transition(.opacity.combined(with: .move(edge: .leading)))
@@ -296,6 +315,8 @@ struct ReminderRow: View {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
                     .notchFont(16 * s, weight: .regular)
                     .foregroundStyle(NotchColor.accent(item.color))
+                    .contentTransition(.symbolEffect(.replace))
+                    .symbolEffect(.bounce, value: isDone)
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityLabel(Text("Complete \(item.title)"))

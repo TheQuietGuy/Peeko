@@ -37,11 +37,20 @@ public final class TodoStore {
 
     public var openCount: Int { items.filter { !$0.isDone }.count }
 
-    public func add(_ title: String) {
+    /// A full list makes room by dropping the oldest ticked-off one. False when all are still
+    /// open: nothing you haven't done disappears.
+    @discardableResult
+    public func add(_ title: String) -> Bool {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        items.insert(Item(title: String(trimmed.prefix(200))), at: 0)
-        if items.count > Self.capacity { items.removeLast(items.count - Self.capacity) }
+        guard !trimmed.isEmpty else { return true }
+        var updated = items
+        if updated.count >= Self.capacity {
+            guard let done = updated.lastIndex(where: \.isDone) else { return false }
+            updated.remove(at: done)
+        }
+        updated.insert(Item(title: String(trimmed.prefix(200))), at: 0)
+        items = updated
+        return true
     }
 
     public func toggle(_ id: UUID) {
