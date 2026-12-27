@@ -371,7 +371,7 @@ struct ChipButtonStyle: ButtonStyle {
             .notchFont(12 * scale, weight: .semibold)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-            .foregroundStyle(tint)
+            .foregroundStyle(NotchColor.label(tint))
             .padding(.horizontal, 4 * scale)
             .frame(height: 30 * scale)
             .frame(maxWidth: .infinity)

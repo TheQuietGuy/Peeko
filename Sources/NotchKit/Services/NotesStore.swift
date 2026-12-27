@@ -73,6 +73,15 @@ public final class NotesStore {
         }
     }
 
+    /// Adds a line at the end, keeping the formatting above it.
+    public func append(_ line: String) {
+        let whole = NSMutableAttributedString(attributedString: attributedText)
+        let look = whole.length > 0 ? whole.attributes(at: whole.length - 1, effectiveRange: nil) : [:]
+        whole.append(NSAttributedString(string: (isEmpty ? "" : "\n") + line, attributes: look))
+        update(whole)
+        revision += 1
+    }
+
     public func clear() {
         setText("")
         save()

@@ -16,11 +16,15 @@ Peeko turns the notch into a face. When nothing's happening, **Pip** sits either
 camera: two eyes that blink, follow your pointer, widen when you hover, smile when something
 finishes and fall asleep at night. When something *is* happening (music, a timer, a call, a
 coding assistant asking for permission) the notch stretches out and shows it: in black like
-the iPhone's Dynamic Island, or in one of three other looks (Glass, Brutal, Dot Matrix).
+the iPhone's Dynamic Island, or in one of four other looks (Glass, Brutal, Dot Matrix, Neon).
 
 Peeko is a fork of [Dynamic Ledge](https://github.com/shandilyaswagat/dynamic_ledge) by Swagat
 Shandilya and Pritam Biswas, and keeps everything it does. New in Peeko:
 
+- **Live Captions** (⌃⌥7): what your Mac plays or the microphone hears, as words under the notch, with a transcript and a summary, all on your Mac (macOS 26)
+- **Ask** (⌃⌥6): one bar for sums, units, timers, to-dos, tools, apps, clips and questions, plus writing help for text you copied
+- **Inbox** (⌃⌥8): notifications stay after their banner goes (off until you turn it on), beside [cards from your own scripts](#cards-from-your-scripts)
+- **Screen Grab** (⌃⌥9) and **Arrange Windows** (⌃⌥0)
 - **Pip**, the notch companion (Settings › Appearance › Pip on the notch)
 - **Customisable Home**: pick and order its widgets
 - **Weather**, a small Weather app in the notch (⌃⌥H)
@@ -118,6 +122,19 @@ window into Files) and System Audio (Live music bars, App Volume). Say no and ev
 Nothing showing? That's normal. It stays hidden until there's something to show. Hover over the
 notch to peek, or click it.
 
+## Cards from your scripts
+
+Write a small JSON file to `~/Library/Application Support/Peeko/Cards` and it shows in Inbox, and
+beside the camera while it's still going. Write it again to update it; delete it to remove the card.
+
+```bash
+echo '{"title": "Backup", "detail": "42 of 90 files", "progress": 0.47, "symbol": "externaldrive", "color": "#30D158"}' > ~/Library/Application\ Support/Peeko/Cards/backup.json
+```
+
+Only `title` is needed. `symbol` is an SF Symbols name, `url` an https link to open on a click, and
+`"state": "done"` or `"failed"` finishes it with an alert. A card nobody updates for ten minutes
+dims. Up to 16 cards, 64 KB each. Switch them off in Settings › Home & Widgets.
+
 ## Update it
 
 Pull the latest code and run the build again. Peeko never downloads updates by itself.
@@ -148,6 +165,8 @@ All the code is here, so anyone can check.
 | music.163.com (NetEase) | Lyrics, only if NetEase lyrics is on and LRCLIB has none | The song's name and artist |
 | [Open-Meteo](https://open-meteo.com) | Weather, only if Weather is on (fork) | The city you typed, then its coordinates |
 
+Live Captions may download a language from Apple once, when you click Download.
+
 No names, emails, files, clipboard, calendar or anything you type ever leave your Mac.
 
 **Permissions** are only asked for when you first use the feature that needs them. Say no and
@@ -158,9 +177,11 @@ everything else keeps working.
 | Camera | Mirror. Nothing is recorded | You open Mirror |
 | Calendar | Your next event | You click Connect |
 | Reminders | Today's to-dos | You click Connect in Reminders |
-| Accessibility | Hang Up, and dragging a document window into Tray | You first use one of them |
+| Accessibility | Hang Up, Clean Keyboard, Arrange Windows, reading notification banners for Inbox, and dragging a document window into Tray | You first use one of them |
 | Automation | Reading which file or web page a window shows, for Tray | You drag a window into Tray |
-| System audio | Live music bars. The sound is only measured, never recorded or sent | You turn on Live music bars |
+| System audio | Live music bars, App Volume, and Live Captions, which turns speech into words on your Mac. The sound is never recorded or sent | You first use one of them |
+| Microphone | The tuner, voice memos, and Live Captions when you pick Microphone | You first use one of them |
+| Screen Recording | Screen Grab | You first use it |
 
 **What it keeps on your Mac:**
 - **Clipboard:** the last 20 bits of text, in memory only. Gone when you quit, except clips you
@@ -169,6 +190,9 @@ everything else keeps working.
   other clip; the picture itself isn't kept.
 - **Tray:** links to your files, never copies. Your original files are never changed. Clears when
   you quit, except pinned items.
+- **Live Captions and Inbox:** in memory only. Gone when you clear them or quit, unless you save a
+  transcript yourself.
+- **Ask:** questions and writing help run on Apple's model on your Mac. Nothing is sent.
 - **Notes and settings:** saved on your Mac only.
 
 **Coding assistants** are off until you switch one on. Then Peeko adds a small hook to

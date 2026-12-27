@@ -9,8 +9,20 @@ enum NotchColor {
     static let red = Color(red: 1, green: 69 / 255, blue: 58 / 255)
     static let yellow = Color(red: 1, green: 214 / 255, blue: 10 / 255)
     static let blue = Color(red: 10 / 255, green: 132 / 255, blue: 1)
-    static let secondaryText = Color.white.opacity(0.55)
+    /// Anything Apple's on-device model writes. Light enough to read on black.
+    static let lilac = Color(red: 0.76, green: 0.62, blue: 1)
+    /// Clear glass can have a white page behind it, where grey text would vanish.
+    static var secondaryText: Color { .white.opacity(onGlass ? 0.8 : 0.55) }
+    /// The Glass theme is on. Set by `IslandRootView`.
+    /// shortcut: not observed, so greys update when a view next redraws; pass the theme down if that shows.
+    nonisolated(unsafe) static var onGlass = false
     static let buttonFill = Color.white.opacity(0.18)
+
+    /// A tinted button's label: paler on clear glass, where blue on a grey blur is hard to read.
+    static func label(_ tint: Color) -> Color {
+        guard onGlass, let pale = NSColor(tint).usingColorSpace(.sRGB)?.blended(withFraction: 0.45, of: .white) else { return tint }
+        return Color(nsColor: pale)
+    }
 
     static func accent(_ rgb: ColorMath.RGB) -> Color {
         Color(red: rgb.red, green: rgb.green, blue: rgb.blue)
@@ -25,13 +37,13 @@ enum BrutalPalette {
     /// Outline and lit keys: near-white, so it's sharp without glaring.
     static let edge = Color(white: 0.96)
     /// The offset plate: a pale grey that reads on any wallpaper without shouting.
-    static let shadow = Color(white: 1, opacity: 0.26)
+    static let shadow = Color(white: 1, opacity: 0.34)
     /// A key's face: black, a touch lighter under the pointer.
     static let key = Color.black
     static let keyHover = Color(white: 0.11)
-    static let edgeWidth: CGFloat = 1.5
+    static let edgeWidth: CGFloat = 2
     /// How far the plate sits down and right, before Small / Medium / Large.
-    static let shadowOffset: CGFloat = 5
+    static let shadowOffset: CGFloat = 6
 }
 
 /// The one set of sizes every panel shares, before the notch's scale. Inner shapes use
@@ -41,8 +53,9 @@ enum NotchStyle {
     static let innerRadius: CGFloat = 9
     static let cardPadding: CGFloat = 10
     static let gap: CGFloat = 8
-    static let cardFill = Color.white.opacity(0.07)
-    static let cardHover = Color.white.opacity(0.11)
+    /// On clear glass a card is a darker pane: a light one over a bright window washes its text out.
+    static var cardFill: Color { NotchColor.onGlass ? .black.opacity(0.24) : .white.opacity(0.07) }
+    static var cardHover: Color { NotchColor.onGlass ? .black.opacity(0.1) : .white.opacity(0.11) }
 
     static func card(_ s: CGFloat) -> RoundedRectangle {
         RoundedRectangle(cornerRadius: cardRadius * s, style: .continuous)
@@ -439,7 +452,7 @@ enum GlyphPalette {
     /// A signal red, kept for what's urgent.
     static let red = Color(red: 0.9, green: 0.15, blue: 0.16)
     /// The unlit dots behind open content: there if you look, gone if you don't.
-    static let unlit = Color.white.opacity(0.075)
+    static let unlit = Color.white.opacity(0.13)
     static let gridPitch: CGFloat = 6
     static let gridDot: CGFloat = 1.5
 }

@@ -196,7 +196,7 @@ private struct SectionCard: ViewModifier {
 }
 
 /// A section's name, with a chevron when clicking it opens more.
-private struct SectionHeader: View {
+struct SectionHeader: View {
     let symbol: String
     let tint: Color
     let title: LocalizedStringKey
@@ -235,6 +235,7 @@ private struct TodayHeader: View {
                 ViewThatFits(in: .horizontal) {
                     SectionHeader(symbol: "calendar", tint: NotchColor.red, title: LocalizedStringKey(context.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))), showsChevron: showsChevron)
                     SectionHeader(symbol: "calendar", tint: NotchColor.red, title: LocalizedStringKey(context.date.formatted(.dateTime.weekday(.abbreviated).day())), showsChevron: showsChevron)
+                    SectionHeader(symbol: "calendar", tint: NotchColor.red, title: LocalizedStringKey(context.date.formatted(.dateTime.day())), showsChevron: showsChevron)
                 }
             }
             Spacer(minLength: 4 * s)

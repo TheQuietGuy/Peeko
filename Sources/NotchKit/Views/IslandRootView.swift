@@ -14,6 +14,7 @@ struct IslandRootView: View {
         let layout = model.layout(onDisplay: display.id, metrics: display.metrics)
         let appearance = model.settings.appearance
         let brutal = appearance.theme == .brutal
+        let _ = NotchColor.onGlass = appearance.theme == .glass
         // Goo blurs edges, and Brutal's whole point is a hard edge.
         let liquid = model.settings.liquidAnimations && !reduceMotion && !brutal
         // The song colours the notch while it plays: a glow under Black and Glass, Brutal's hard shadow.
@@ -352,6 +353,10 @@ struct NotchContent: View {
         case .expanded(.aiUsage):
             // Opens in the nook too.
             AIUsagePanelBody(model: model)
+        case .expanded(.captions):
+            CaptionsPanelBody(model: model)
+        case .expanded(.card):
+            InboxPanelBody(model: model)
         case .nook(let tab):
             NookContainer(model: model, tab: tab, cameraGap: cameraGap, stripHeight: stripHeight) {
                 switch tab {
@@ -373,6 +378,10 @@ struct NotchContent: View {
                 case .studio: StudioPanelBody(model: model)
                 case .visualizer: VisualizerPanelBody(model: model)
                 case .appVolume: AppVolumePanelBody(model: model)
+                case .ask: AskPanelBody(model: model)
+                case .captions: CaptionsPanelBody(model: model)
+                case .inbox: InboxPanelBody(model: model)
+                case .arrange: ArrangePanelBody(model: model)
                 case .launcher: LauncherBody(model: model)
                 }
             }
@@ -463,6 +472,8 @@ private struct ActivityHeader: View {
         case .download: "Downloading"
         case .stats: "Stats"
         case .aiUsage: "AI Agent Usage"
+        case .captions: "Live Captions"
+        case .card: "Live Card"
         }
     }
 }

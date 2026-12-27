@@ -217,6 +217,12 @@ public final class SettingsStore {
         if aiUsageAntigravityEnabled { selected.insert(.antigravity) }
         return selected
     }
+    /// Keep notifications in Inbox. Off until turned on: it needs Accessibility and reads what they say.
+    public var inboxEnabled: Bool { didSet { defaults.set(inboxEnabled, forKey: Key.inbox) } }
+    /// Show cards that scripts write to the cards folder.
+    public var cardsEnabled: Bool { didSet { defaults.set(cardsEnabled, forKey: Key.cards) } }
+    /// Live Captions' language, or empty for the Mac's own.
+    public var captionsLanguage: String { didSet { defaults.set(captionsLanguage, forKey: Key.captionsLanguage) } }
     /// Focus session length and the break after it, in minutes.
     public var focusMinutes: Int { didSet { defaults.set(focusMinutes, forKey: Key.focusMinutes) } }
     /// Finished focus minutes per day, for today's total and the streak.
@@ -370,6 +376,9 @@ public final class SettingsStore {
         aiUsageInNotch = defaults.object(forKey: Key.aiUsageInNotch) as? Bool ?? true
         aiUsageCodexEnabled = defaults.object(forKey: Key.aiUsageCodexEnabled) as? Bool ?? true
         aiUsageAntigravityEnabled = defaults.object(forKey: Key.aiUsageAntigravityEnabled) as? Bool ?? true
+        inboxEnabled = defaults.bool(forKey: Key.inbox)
+        cardsEnabled = defaults.object(forKey: Key.cards) as? Bool ?? true
+        captionsLanguage = defaults.string(forKey: Key.captionsLanguage) ?? ""
         let focus = defaults.object(forKey: Key.focusMinutes) as? Int ?? 25
         focusMinutes = Self.focusChoices.contains(focus) ? focus : 25
         focusLog = FocusLog(days: defaults.dictionary(forKey: Key.focusLog) as? [String: Int] ?? [:])
@@ -536,6 +545,9 @@ public final class SettingsStore {
         static let aiUsageInNotch = "aiUsage.inNotch"
         static let aiUsageCodexEnabled = "aiUsage.codexEnabled"
         static let aiUsageAntigravityEnabled = "aiUsage.antigravityEnabled"
+        static let inbox = "inbox.enabled"
+        static let cards = "inbox.cards"
+        static let captionsLanguage = "captions.language"
         static let focusMinutes = "timer.focusMinutes"
         static let focusLog = "timer.focusLog"
         static let breakMinutes = "timer.breakMinutes"

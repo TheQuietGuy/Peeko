@@ -63,6 +63,9 @@ private struct WeatherCityPrompt: View {
                     .background(RoundedRectangle(cornerRadius: 8 * s, style: .continuous).fill(Color.white.opacity(0.1)))
                     .focused($focused)
                     .onSubmit(save)
+                    // A half-typed city isn't lost because the pointer drifted off.
+                    .onChange(of: draft) { model.isTypingInNook = !draft.isEmpty }
+                    .onDisappear { model.isTypingInNook = false }
                 Button("Show", action: save)
                     .buttonStyle(QuickActionStyle(tint: .white, scale: s))
                     .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)

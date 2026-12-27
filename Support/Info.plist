@@ -58,9 +58,11 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Mirror shows your camera so you can check how you look before a call. Nothing is recorded.</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Live music bars and the Visualizer measure your Mac's sound so they move with the music, and find its beat and key. App Volume uses it to play one app quieter. Nothing is recorded, saved or sent.</string>
+	<string>Live music bars and the Visualizer measure your Mac's sound so they move with the music, and find its beat and key. App Volume uses it to play one app quieter, and Live Captions turns speech into words on this Mac. The sound is never recorded, saved or sent.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Live Captions turns speech into words on this Mac. Nothing is sent anywhere.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>The Studio's tuner listens for the note you play, and Voice Memo records what you say into Music › Peeko Memos. The tuner keeps nothing.</string>
+	<string>The Studio's tuner listens for the note you play, and Voice Memo records what you say into Music › Peeko Memos. Live Captions can turn what's said into words on this Mac. The tuner and captions keep no sound.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Peeko reads the saved document or web address of the window you drop into Tray, and which song Spotify is playing when Spotify lyrics are on.</string>
 	<key>NSHumanReadableCopyright</key>

@@ -570,8 +570,8 @@ struct GridPageTests {
         #expect(LauncherBody.columns == 8)
         #expect(pages.count == 2)
         #expect(pages[0].count == 16, "the first page is full")
-        #expect(pages[0].first == .files)
-        #expect(pages[1].first == .visualizer)
+        #expect(pages[0].first == .ask)
+        #expect(pages[1].first == .stopwatch)
         #expect(LauncherBody.pages(Array(LauncherItem.allCases.prefix(4))).count == 1)
         #expect(LauncherBody.pages([]).count == 1, "an empty grid still has its page")
     }

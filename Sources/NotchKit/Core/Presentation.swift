@@ -14,6 +14,10 @@ public enum ActivityKind: String, CaseIterable, Sendable, Codable, Hashable {
     /// The lowest AI agent limit left, when its tile is on and nothing else is happening. Like
     /// Stats, any other activity replaces it.
     case aiUsage
+    /// Live Captions is listening: the latest words hang under the notch.
+    case captions
+    /// A script's card that's still going.
+    case card
 
     /// Its name, for help tags and VoiceOver.
     public var title: String {
@@ -25,19 +29,24 @@ public enum ActivityKind: String, CaseIterable, Sendable, Codable, Hashable {
         case .download: String(localized: "Downloads")
         case .stats: String(localized: "Stats")
         case .aiUsage: String(localized: "AI Agent Usage")
+        case .captions: String(localized: "Live Captions")
+        case .card: String(localized: "Live Card")
         }
     }
 
     /// Lower comes first.
     public var priority: Int {
         switch self {
-        case .call: 0
-        case .timer: 1
-        case .stopwatch: 2
-        case .nowPlaying: 3
-        case .download: 4
-        case .stats: 5
-        case .aiUsage: 6
+        // You just switched them on, to read them.
+        case .captions: 0
+        case .call: 1
+        case .timer: 2
+        case .stopwatch: 3
+        case .nowPlaying: 4
+        case .download: 5
+        case .card: 6
+        case .stats: 7
+        case .aiUsage: 8
         }
     }
 }
@@ -223,6 +232,14 @@ public enum HomeTab: String, CaseIterable, Sendable, Codable, Hashable {
     case visualizer
     /// Each app playing sound, with its own volume.
     case appVolume
+    /// Type anything: a tool, an app, a sum, a timer, a question.
+    case ask
+    /// What the Mac plays or the microphone hears, as words.
+    case captions
+    /// Notifications you may have missed, and cards from your scripts.
+    case inbox
+    /// Puts the window in front in a half, a quarter or a third of the screen.
+    case arrange
     /// The grid of everything the notch can do. Its Edit button picks the shortcuts beside Home.
     case launcher
 
@@ -231,6 +248,8 @@ public enum HomeTab: String, CaseIterable, Sendable, Codable, Hashable {
         switch self {
         case .stats: .stats
         case .aiUsage: .aiUsage
+        case .captions: .captions
+        case .inbox: .card
         default: nil
         }
     }

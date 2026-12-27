@@ -115,7 +115,10 @@ struct DemoRender {
         display.id = model.activeDisplayID
         display.metrics = .sample
 
+        // PEEKO_DEMO_ONLY="0,1" renders only names starting so: two runs side by side take half the time.
+        let only = ProcessInfo.processInfo.environment["PEEKO_DEMO_ONLY"]?.split(separator: ",") ?? [""]
         func shot(_ name: String, theme: NotchTheme = .black) async throws {
+            guard only.contains(where: { name.hasPrefix($0) }) else { return }
             model.settings.appearance.theme = theme
             try await Task.sleep(for: .milliseconds(150))  // let observers and layout settle
             let layout = model.layout(onDisplay: display.id, metrics: display.metrics)
@@ -302,6 +305,39 @@ struct DemoRender {
         // Big numbers in each theme's display style.
         model.showTab(.weather)
         for theme in NotchTheme.allCases { try await shot("17-numbers-\(theme.rawValue)", theme: theme) }
+        model.collapse()
+
+        // 3.5: captions, Ask, the inbox, cards and arranging.
+        var words = Transcript()
+        for (index, line) in ["Welcome back, everyone. Today we look at how glaciers shape a valley.", "Ice is heavy, and it moves a few centimetres a day.",
+                              "Over thousands of years that is enough to carve rock.", "The exam covers chapters four to six, and it is on Friday the ninth of January."].enumerated() {
+            words.hear(line, isFinal: true, at: now.addingTimeInterval(Double(index) * 40))
+        }
+        words.hear("Please bring a calculator and", isFinal: false)
+        model.captions.pretend(words)
+        for theme in NotchTheme.allCases { try await shot("30-captions-closed-\(theme.rawValue)", theme: theme) }
+        model.showTab(.captions); try await shot("30-captions-open"); try await shot("30-captions-open-brutal", theme: .brutal)
+        model.captions.pretend(Transcript(), state: .off); try await shot("30-captions-empty")
+        model.collapse()
+        model.showTab(.ask); try await shot("31-ask-empty")
+        for (name, query) in [("sum", "18% of 240"), ("convert", "5 km in miles"), ("timer", "timer 25"), ("tool", "ca"), ("question", "what should I pack for a ski trip?")] {
+            model.ask.query = query; try await shot("31-ask-\(name)")
+        }
+        model.ask.query = "18% of 240"; try await shot("31-ask-glyph", theme: .glyph); try await shot("31-ask-brutal", theme: .brutal)
+        model.ask.reset()
+        model.showTab(.inbox); try await shot("32-inbox-off")
+        model.settings.inboxEnabled = true
+        let banners = [("Mail", "Rosa", "The slides are ready. Can you look at page four before lunch?"), ("Messages", "Study group", "Library at 5?"), ("Calendar", "Dentist", "Tomorrow at 09:30")]
+        for (index, banner) in banners.enumerated() {
+            model.inbox.receive([InboxItem(id: "\(index)", description: "\(banner.0), \(banner.1), \(banner.2)", title: banner.1, subtitle: nil, body: banner.2, at: now)!])
+        }
+        let cards = [##"{"title": "Photo backup", "detail": "420 of 900 photos", "progress": 0.47, "symbol": "externaldrive", "color": "#30D158"}"##,
+                     #"{"title": "Website", "detail": "Published in 48 seconds", "state": "done"}"#]
+        model.cards.pretend(cards.enumerated().map { ScriptCard(id: "\($0.offset)", json: Data($0.element.utf8), updated: now)! })
+        try await shot("32-inbox"); try await shot("32-inbox-brutal", theme: .brutal); try await shot("32-inbox-glyph", theme: .glyph)
+        model.collapse(); try await shot("33-card-closed")
+        model.cards.pretend([])
+        model.showTab(.arrange); for theme in NotchTheme.allCases { try await shot("34-arrange-\(theme.rawValue)", theme: theme) }
         model.collapse()
 
         // 3.3's alerts, and its settings.

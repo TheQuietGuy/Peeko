@@ -104,7 +104,7 @@ private struct MoreButton: View {
 }
 
 /// One feature: its icon, its name, and under the pointer its shortcut in small grey type.
-private struct LauncherTile: View {
+struct LauncherTile: View {
     let model: IslandModel
     let item: LauncherItem
     var isEditing: Bool = false
@@ -231,6 +231,10 @@ private struct LauncherTile: View {
         case .visualizer: NeonPalette.pink
         case .voiceMemo: NotchColor.red
         case .cleaning: NeonPalette.cyan
+        case .ask: NotchColor.lilac
+        case .captions: NotchColor.yellow
+        case .inbox: NotchColor.red
+        case .arrange, .grab: NotchColor.blue
         default: .white
         }
     }
@@ -240,6 +244,11 @@ private struct LauncherTile: View {
         case .keepAwake: live ? String(localized: "Your Mac won't sleep. Click to turn off.") : String(localized: "Stop your Mac from going to sleep")
         case .cleaning: String(localized: "Lock the keyboard for a minute so you can wipe it. The power button still works.")
         case .stats: String(localized: "CPU, memory, GPU, battery, network and the busiest apps")
+        case .ask: String(localized: "Type a sum, a timer, a tool, an app or a question")
+        case .captions: String(localized: "Read what your Mac is playing, or what's said around you")
+        case .inbox: String(localized: "Notifications you may have missed, and cards from your scripts")
+        case .grab: String(localized: "Drag over part of the screen to keep a picture of it")
+        case .arrange: String(localized: "Put the window you're using in a half, a quarter or a third of the screen")
         case .appVolume: String(localized: "Turn one app down or mute it")
         case .aiUsage: live ? String(localized: "AI agent usage is showing in the notch. Click to turn off.") : String(localized: "Show AI agent usage in the notch")
         default: ""

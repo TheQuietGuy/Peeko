@@ -5,8 +5,8 @@ import Foundation
 import os
 
 /// Listens to what the Mac is playing through a Core Audio tap (macOS 14.2 and later) and turns
-/// it into levels for the music bars, about 30 times a second. The sound is only measured, in
-/// memory, a few milliseconds at a time: nothing is recorded, saved or sent. macOS asks once
+/// it into levels for the music bars, about 30 times a second, or hands it to Live Captions. The
+/// sound stays in memory, a few milliseconds at a time: it's never recorded, saved or sent. macOS asks once
 /// before the first tap; if the user says no, the tap hears silence.
 final class SystemAudioTap: @unchecked Sendable {
     /// The start of the UID of the private device the tap makes.
@@ -21,6 +21,9 @@ final class SystemAudioTap: @unchecked Sendable {
     /// Called on a background queue about 30 times a second. Set it once, before the first
     /// `start()`.
     var onLevels: (@Sendable (Frame) -> Void)?
+    /// The sound itself, mono, with its sample rate: Live Captions turns it into words. Like
+    /// `onLevels`, called on the background queue and set once before `start()`.
+    var onSound: (@Sendable ([Float], Double) -> Void)?
 
     private let queue = DispatchQueue(label: "DynamicLedge.audio-tap", qos: .userInteractive)
     private let log = Logger(subsystem: Log.subsystem, category: "audio-tap")
@@ -158,14 +161,15 @@ final class SystemAudioTap: @unchecked Sendable {
             let mix = mono.baseAddress! + start
             vDSP_vsmul(mix, 1, &scale, mix, 1, vDSP_Length(frames))
         }
+        onSound?(Array(samples[start...]), sampleRate)
         if samples.count > Self.windowSize * 2 {
             samples.removeFirst(samples.count - Self.windowSize)
         }
         let now = DispatchTime.now().uptimeNanoseconds
         guard samples.count >= Self.windowSize, now - lastLevels >= Self.interval else { return }
         lastLevels = now
-        guard let meter, meter.analyze(samples) else { return }
-        onLevels?(Frame(
+        guard let onLevels, let meter, meter.analyze(samples) else { return }
+        onLevels(Frame(
             bars: meter.levels(sampleRate: sampleRate, bandRanges: FFTProcessor.barBands, tilt: FFTProcessor.barTilt),
             wide: meter.levels(sampleRate: sampleRate, bandRanges: FFTProcessor.wideBands, tilt: FFTProcessor.wideTilt),
             chroma: meter.chroma(sampleRate: sampleRate)

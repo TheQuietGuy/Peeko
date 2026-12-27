@@ -242,6 +242,7 @@ public struct LayoutEngine: Equatable, Sendable {
 
     /// Room for the line of lyrics under the compact music shape, when the song has timed lyrics.
     public func compactLyricsHeight(for kind: ActivityKind, home: HomeContent) -> CGFloat {
+        if kind == .captions { return (IslandMetrics.compactCaptions * scale).rounded() }
         let hasLine = (kind == .nowPlaying && home.hasLyrics) || (kind == .stopwatch && home.hasAnchor)
         return hasLine ? (IslandMetrics.compactLyrics * scale).rounded() : 0
     }
@@ -378,6 +379,7 @@ public struct LayoutEngine: Equatable, Sendable {
         case .nook(.aiUsage): IslandMetrics.Nook.aiUsageBody + IslandMetrics.Nook.bodyTopInset
         case .nook(.calendar): IslandMetrics.Nook.calendarBody + IslandMetrics.Nook.bodyTopInset
         case .nook(.stats): IslandMetrics.Nook.statsBody + IslandMetrics.Nook.bodyTopInset
+        case .nook(.ask), .nook(.captions), .nook(.inbox): IslandMetrics.Nook.readingBody + IslandMetrics.Nook.bodyTopInset
         case .nook(.weather): IslandMetrics.Nook.weatherBody + IslandMetrics.Nook.bodyTopInset
         case .nook(.clipboard):
             IslandMetrics.Nook.body + IslandMetrics.Nook.bodyTopInset + (home.hasClipboardSearch ? IslandMetrics.Nook.searchBar : 0)
@@ -499,7 +501,8 @@ public struct LayoutEngine: Equatable, Sendable {
             layout.content = layout.pill.insetBy(dx: IslandMetrics.compactFlare, dy: 0)
         case .compact(let primary, let secondary):
             let lyrics = compactLyricsHeight(for: primary, home: home)
-            let lyricsEars = lyrics > 0 ? 2 * (IslandMetrics.compactLyricsEar * scale).rounded() : 0
+            let ear = primary == .captions ? IslandMetrics.compactCaptionsEar : IslandMetrics.compactLyricsEar
+            let lyricsEars = lyrics > 0 ? 2 * (ear * scale).rounded() : 0
             layout.pill = shape(body: compactBodyWidth(for: primary) + lyricsEars, height: height + lyrics, flare: IslandMetrics.compactFlare)
             layout.shadow = 0.3
             layout.content = layout.pill.insetBy(dx: IslandMetrics.compactFlare, dy: 0)

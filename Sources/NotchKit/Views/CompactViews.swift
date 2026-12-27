@@ -14,7 +14,8 @@ struct CompactView: View {
         let lyrics = kind == .nowPlaying && model.showsLyrics ? model.lyrics.current : nil
         // So does what you said you're doing, under a labelled stopwatch.
         let anchor = kind == .stopwatch ? model.stopwatch.label : nil
-        let lyricsHeight = lyrics == nil && anchor == nil ? 0 : (IslandMetrics.compactLyrics * sizeScale).rounded()
+        let lyricsHeight = kind == .captions ? (IslandMetrics.compactCaptions * sizeScale).rounded()
+            : lyrics == nil && anchor == nil ? 0 : (IslandMetrics.compactLyrics * sizeScale).rounded()
         let rowHeight = size.height - lyricsHeight
         let scale = CompactScale(height: rowHeight, size: sizeScale)
         let edge = scale.padding + 2
@@ -35,6 +36,12 @@ struct CompactView: View {
                            offset: model.lyricsOffset, romanized: model.settings.romanizeLyrics ? model.romanizedLines : [])
                     .padding(.horizontal, edge + 6)
                     .padding(.bottom, 4 * sizeScale)
+                    .frame(width: size.width, height: lyricsHeight)
+            }
+            if kind == .captions {
+                CaptionLines(captions: model.captions)
+                    .padding(.horizontal, edge + 6)
+                    .padding(.bottom, 5 * sizeScale)
                     .frame(width: size.width, height: lyricsHeight)
             }
             if let anchor {
@@ -91,6 +98,17 @@ struct CompactView: View {
                 .notchFont(scale.fontSize, weight: .semibold)
                 .foregroundStyle(NotchColor.orange)
                 .accessibilityLabel(Text("AI Agent Usage"))
+        case .captions:
+            Image(systemName: "captions.bubble.fill")
+                .notchFont(scale.fontSize, weight: .semibold)
+                .foregroundStyle(NotchColor.yellow)
+                .accessibilityLabel(Text("Live Captions"))
+        case .card:
+            let card = model.cards.running
+            Image(systemName: card?.symbolName ?? ScriptCard.fallbackSymbol)
+                .notchFont(scale.fontSize, weight: .semibold)
+                .foregroundStyle(card?.color?.color ?? NotchColor.blue)
+                .accessibilityLabel(Text(card?.title ?? ""))
         case .stats:
             StatsCompactValue(caption: "MEM", share: model.stats.snapshot.memoryTotal > 0 ? model.stats.snapshot.memory : nil, level: model.stats.snapshot.memoryPressure, fontSize: scale.fontSize)
         }
@@ -135,6 +153,19 @@ struct CompactView: View {
             DownloadCompactValue(summary: model.downloadProgress.summary, fontSize: scale.fontSize)
         case .aiUsage:
             AIUsageCompactValue(remaining: model.aiUsage.visibleUsages(selected: model.settings.selectedAIProviders).flatMap(\.windows).compactMap(\.remainingPercent).min(), fontSize: scale.fontSize)
+        case .captions:
+            Image(systemName: model.captions.source.symbol)
+                .notchFont(scale.fontSize, weight: .semibold)
+                .foregroundStyle(NotchColor.secondaryText)
+                .accessibilityLabel(Text(model.captions.source.title))
+        case .card:
+            if let card = model.cards.running {
+                Text(card.progress.map { "\(Int(($0 * 100).rounded()))%" } ?? card.title)
+                    .notchFont(scale.fontSize, weight: .semibold)
+                    .foregroundStyle(card.color?.color ?? NotchColor.blue)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
         case .stats:
             StatsCompactValue(caption: "CPU", share: model.stats.hasReading ? model.stats.snapshot.cpu : nil, fontSize: scale.fontSize, alignment: .trailing)
         }
@@ -174,6 +205,15 @@ struct MinimalView: View {
                 Image(systemName: "gauge.with.dots.needle.33percent")
                     .notchFont(diameter * 0.4, weight: .semibold)
                     .foregroundStyle(NotchColor.green)
+            case .captions:
+                Image(systemName: "captions.bubble.fill")
+                    .notchFont(diameter * 0.36, weight: .semibold)
+                    .foregroundStyle(NotchColor.yellow)
+            case .card:
+                let card = model.cards.running
+                Image(systemName: card?.symbolName ?? ScriptCard.fallbackSymbol)
+                    .notchFont(diameter * 0.36, weight: .semibold)
+                    .foregroundStyle(card?.color?.color ?? NotchColor.blue)
             case .aiUsage:
                 Image(systemName: "sparkles")
                     .notchFont(diameter * 0.4, weight: .semibold)

@@ -8,6 +8,26 @@ last one.
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-27 — Crystal Clear
+
+### Added
+- Live Captions (⌃⌥7): what your Mac plays, or what the microphone hears, as words under the notch while you work. Open it for the whole transcript with times, a summary, Copy and Save file. Everything happens on this Mac; the sound isn't kept, and the words go when you clear them or quit. It stops by itself after ten quiet minutes. Needs macOS 26, and a one-time download from Apple for a language your Mac doesn't have yet.
+- Ask (⌃⌥6, or the Ask button on Home): one bar for everything. Type a sum, "5 km in miles", "timer 25", "todo buy milk", a tool, an app, or part of a clip or file name, and press Return. Questions go to Apple's model on your Mac, which can be wrong and doesn't know today's news.
+- Writing help in Ask for the text you copied last: fix it, shorten it, make it friendlier, summarise it or draft a reply. Needs Apple Intelligence.
+- Inbox (⌃⌥8): keeps the notifications you'd otherwise miss, up to 50, in memory only. Off until you turn it on; needs Accessibility access. Notifications silenced by a Focus never show a banner, so they aren't kept.
+- Script cards: any script can show its progress beside the camera and in Inbox by writing a small JSON file. Cards can't run anything.
+- Screen Grab (⌃⌥9): drag over part of the screen and the picture lands in Files. Type "grab text" in Ask to copy only the words. Needs Screen Recording access.
+- Arrange Windows (⌃⌥0): thirteen places for the window you're using (halves, quarters, thirds, fill, centre), the next screen, and Put back. Needs Accessibility access.
+
+### Changed
+- Glass is really see-through now: the whole panel is clear glass with a light smoke, instead of near-black with a frosted edge. Text, cards and buttons on it are brighter so they stay readable, and Reduce Transparency or Increase Contrast in System Settings makes it solid. Closed, it's still the plain black notch.
+- Black catches a little light along its lower edge when open (not in Pitch Black), Brutal has a bolder outline and plate, and Dot Matrix's grid is brighter near the camera and fades behind what you read.
+- The tool grid puts the everyday tools on its first page. Stopwatch, Countdowns, Voice Memo, Mirror and Colours moved behind More.
+
+### Fixed
+- Typing a new countdown or a city for Weather is no longer lost when the pointer drifts off the notch.
+- A finished voice memo shows in Finder when Files is switched off, instead of opening Files anyway.
+
 ## [3.3.0] - 2026-12-21 — Pip has feelings
 
 ### Added

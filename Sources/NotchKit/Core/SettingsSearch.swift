@@ -45,6 +45,8 @@ enum SettingsSearch {
         .init(title: "Calendar", path: "Home & Widgets", page: .home, keywords: "events meetings google calendar gmail outlook exchange internet accounts"),
         .init(title: "Notes and Reminders", path: "Home & Widgets", page: .home, keywords: "notes reminders tasks"),
         .init(title: "Weather", path: "Home & Widgets", page: .home, keywords: "weather temperature forecast rain city location gps where"),
+        .init(title: "Inbox", path: "Home & Widgets", page: .home, keywords: "notifications missed banner history accessibility"),
+        .init(title: "Script cards", path: "Home & Widgets", page: .home, keywords: "json live activity progress automation developer cards"),
         .init(title: "Mirror and Stats", path: "Home & Widgets", page: .home, keywords: "camera cpu memory network"),
         .init(title: "Shortcuts", path: "Home & Widgets", page: .home, keywords: "apple siri favorites automation"),
         .init(title: "Activities & Alerts", path: "Activities & Alerts", page: .activities, keywords: "notifications"),

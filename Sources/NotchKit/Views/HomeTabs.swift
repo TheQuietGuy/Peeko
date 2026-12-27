@@ -44,7 +44,7 @@ struct NookContainer<Content: View>: View {
                             .accessibilityLabel(Text("Done editing shortcuts"))
                     } else {
                         if let visiting = Self.visiting(tab, model: model) {
-                            Text(visiting.title)
+                            Text(visiting.shortTitle)
                                 .notchFont(12 * s, weight: .bold)
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
@@ -59,6 +59,11 @@ struct NookContainer<Content: View>: View {
                             Button("Edit") { model.isEditingShortcuts = true }
                                 .buttonStyle(StripButtonStyle())
                                 .help("Pick the tools that sit beside Home")
+                        }
+                        if tab == .home {
+                            Button("Ask") { model.showTab(.ask) }
+                                .buttonStyle(StripButtonStyle())
+                                .help("Type a sum, a timer, a tool, an app or a question")
                         }
                         // Named wherever there's room: on Home and the tools beside it.
                         LauncherButton(model: model, isOpen: tab == .launcher, showsName: Self.visiting(tab, model: model) == nil)
@@ -324,7 +329,7 @@ private struct FeatureShortcutBar: View {
                     item: item,
                     isSelected: isCurrentFeature(item) && !isEditing,
                     isEditing: isEditing,
-                    badge: item == .files && !isEditing ? model.tray.items.count : 0,
+                    badge: isEditing ? 0 : item == .files ? model.tray.items.count : item == .inbox ? model.inbox.unread : 0,
                     showsName: showsName,
                     onTap: {
                         if isEditing { remove(item) } else { model.open(item) }
@@ -377,6 +382,11 @@ private struct FeatureShortcutBar: View {
         case .voiceMemo: model.memo.isRecording
         case .cleaning: false
         case .appVolume: selectedTab == .appVolume
+        case .ask: selectedTab == .ask
+        case .captions: selectedTab == .captions
+        case .inbox: selectedTab == .inbox
+        case .arrange: selectedTab == .arrange
+        case .grab: false
         }
     }
 }
@@ -416,7 +426,7 @@ private struct CustomShortcutButton: View {
             // Fixed in place: a click opens the feature (or removes it while editing), holding
             // it does nothing and it can't be dragged.
             NavChip(symbol: item.symbolName, name: item.shortTitle, isSelected: isSelected, isHovering: isHovering, showsName: showsName,
-                    slides: item != .keepAwake && item != .voiceMemo)
+                    slides: item != .keepAwake && item != .voiceMemo && item != .grab)
                 .modifier(ClickNotHold(onClick: onTap))
             .onHover { isHovering = $0 }
             .help(isEditing ? "Remove \(item.title)" : item.title)
@@ -566,10 +576,10 @@ private struct QuickActionLabel: View {
         configuration.label
             .notchFont(12 * scale, weight: .semibold)
             .lineLimit(1)
-            .foregroundStyle(tint)
+            .foregroundStyle(NotchColor.label(tint))
             .padding(.horizontal, 9 * scale)
             .frame(minWidth: width, minHeight: 26 * scale, maxHeight: 26 * scale)
-            .background(Capsule().fill(fill))
+            .background(Capsule().fill(fill).background(Capsule().fill(.black.opacity(NotchColor.onGlass ? 0.25 : 0))))
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
             .animation(.spring(duration: 0.2, bounce: 0.3).gentle, value: configuration.isPressed)

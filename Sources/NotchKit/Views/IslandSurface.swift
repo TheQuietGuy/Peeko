@@ -75,6 +75,15 @@ struct IslandSurface: View, Animatable {
                     .offset(x: layout.pill.minX, y: layout.pill.minY)
                     .transition(.opacity)
             }
+            if !glyph, !brutal, songColor == nil, layout.brutalEdge > 0.001 {
+                // Black opened: light just catches the lower edge, so the panel has a shape on a
+                // dark wallpaper. Pitch Black has no shadow, so this never shows there.
+                IslandShape(topRadius: layout.topRadius, bottomRadius: layout.bottomRadius, flare: layout.flare)
+                    .stroke(LinearGradient(colors: [.white.opacity(0), .white.opacity(0.05), .white.opacity(0.26)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    .frame(width: max(layout.pill.width, 1), height: max(layout.pill.height, 1))
+                    .offset(x: layout.pill.minX, y: layout.pill.minY)
+                    .opacity(layout.brutalEdge)
+            }
             if glyph, layout.brutalEdge > 0.001 {
                 glyphGrid(edge: layout.brutalEdge)
             }
@@ -90,12 +99,14 @@ struct IslandSurface: View, Animatable {
             DotGrid(pitch: GlyphPalette.gridPitch, dot: GlyphPalette.gridDot, color: GlyphPalette.unlit)
                 .frame(width: layout.canvasSize.width, height: layout.canvasSize.height)
                 .mask(alignment: .topLeading) {
+                    // Brightest by the camera, fading out behind what you're reading.
                     shape
+                        .fill(LinearGradient(colors: [.white, .white.opacity(0.35)], startPoint: .top, endPoint: .bottom))
                         .frame(width: max(layout.pill.width, 1), height: max(layout.pill.height, 1))
                         .offset(x: layout.pill.minX, y: layout.pill.minY)
                 }
             shape
-                .stroke(Color.white.opacity(0.16), lineWidth: 1)
+                .stroke(Color.white.opacity(0.22), lineWidth: 1)
                 .frame(width: max(layout.pill.width, 1), height: max(layout.pill.height, 1))
                 .offset(x: layout.pill.minX, y: layout.pill.minY)
         }

@@ -1,13 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// The Glass theme's surface: the same shapes as `IslandSurface`, made of glass instead of black.
-/// Like a slab of smoked glass under the notch: near black for most of its height (so the camera
-/// never shows and the content reads like it does on black), then a soft fade into lighter,
-/// frosted glass along the bottom, whose edge catches the light.
+/// The Glass theme's surface: the same shapes as `IslandSurface`, made of clear glass instead of
+/// black. What's behind shows through the whole slab, blurred and bent at the edges; an even smoke
+/// keeps white text readable, a little deeper at the top where it meets the camera, and light
+/// catches the rim. Closed, it's the plain black notch.
 struct GlassSurface: View, Animatable {
     var layout: IslandLayout
-    /// 0 clear … 1 fully tinted: how dark the glass stays at the bottom.
+    /// 0 clear … 1 fully tinted: how dark the smoke in the glass is.
     var tint: Double
     /// The playing song's colour: it tints the glass and glows under the shape.
     var songColor: Color? = nil
@@ -18,6 +18,8 @@ struct GlassSurface: View, Animatable {
     /// Neon's glass: violet smoke instead of black, and nothing held back over the camera. The
     /// hardware notch shows through as what it is.
     var neon = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     nonisolated var animatableData: AnimatableVector {
         get { layout.animatableData }
@@ -79,19 +81,20 @@ struct GlassSurface: View, Animatable {
         return min(max((layout.pill.height - closed) / 44, 0), 1)
     }
 
-    /// Darkness left at the bottom edge. Never fully clear, so white text stays readable.
-    private var bottomShade: Double { 0.08 + 0.5 * tint }
-    /// How dark the body is above the fade.
-    private static let bodyShade = 0.93
-    /// Where the fade starts, as a share of the height: the last stretch is the frosted lip.
-    private static let fadeStart = 0.62
+    /// How much the smoke darkens what's behind. Measured over a pure white window, 0.5 gives white
+    /// text 4.3:1 and 0.6 gives 5.8:1; the middle of the slider sits between. Solid for people who
+    /// ask macOS for less transparency or more contrast.
+    nonisolated static func smokeDepth(tint: Double, solid: Bool) -> Double {
+        solid ? 0.95 : 0.25 + 0.55 * min(max(tint, 0), 1)
+    }
 
     @ViewBuilder
     private var glass: some View {
         if #available(macOS 26.0, *) {
-            // Liquid Glass: frosts and brightens what's behind, and bends it at the edges.
+            // Liquid Glass at its clearest. It samples what's behind the window even though the
+            // notch's panel is never the key window.
             Color.clear
-                .glassEffect(.regular.tint(songColor?.opacity(0.28)), in: pillShape)
+                .glassEffect(.clear.tint(songColor?.opacity(0.22)), in: pillShape)
                 .placed(in: layout.pill)
         } else {
             FrostedGlass(shape: pillShape)
@@ -100,36 +103,31 @@ struct GlassSurface: View, Animatable {
         }
     }
 
-    /// Black over the camera and through the body, then an eased fade to the bottom shade, with
-    /// a faint light lip at the very bottom. No visible edges anywhere.
+    /// Even smoke through the slab, easing in from a deeper shade at the top, with a faint sheen
+    /// along the bottom.
     private var smoke: some View {
-        let height = max(layout.pill.height, 1)
-        let band = neon ? 0 : min(1, layout.notchBand / height)
-        let start = max(band, Self.fadeStart)
-        let bottom = bottomShade
-        let body = neon ? 0.82 : Self.bodyShade
-        let smoke = neon ? Color(red: 0.05, green: 0.02, blue: 0.13) : .black
-        var stops: [Gradient.Stop] = [
-            .init(color: smoke, location: 0),
-            .init(color: smoke, location: band),
-            .init(color: smoke.opacity(body), location: min(1, band + 0.08)),
-            .init(color: smoke.opacity(body), location: start),
-        ]
-        for step in 1...6 {
-            let t = Double(step) / 6
-            // Smoothstep, so the fade has no corner where it starts or ends.
-            let eased = t * t * (3 - 2 * t)
-            stops.append(.init(color: smoke.opacity(body - (body - bottom) * eased), location: start + (1 - start) * t))
-        }
+        let solid = reduceTransparency || contrast == .increased
+        // Neon keeps its deep violet: the tube is the show, not what's behind it.
+        let depth = neon && !solid ? 0.82 : Self.smokeDepth(tint: tint, solid: solid)
+        let colour = neon ? Color(red: 0.05, green: 0.02, blue: 0.13) : .black
+        let top = min(1, depth + 0.22)
         // Gradient views clipped by the shape, rather than a shape filled with a gradient: the
         // graphics card draws these as the shape changes every frame, instead of the CPU.
         return ZStack {
-            LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
             LinearGradient(
                 stops: [
-                    .init(color: .white.opacity(0), location: 0),
-                    .init(color: .white.opacity(0), location: 0.82),
-                    .init(color: (songColor ?? .white).opacity(0.22), location: 1),
+                    .init(color: colour.opacity(top), location: 0),
+                    .init(color: colour.opacity(min(1, depth + 0.06)), location: 0.3),
+                    .init(color: colour.opacity(depth), location: 0.6),
+                    .init(color: colour.opacity(depth), location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            LinearGradient(
+                stops: [
+                    .init(color: .white.opacity(0), location: 0.7),
+                    .init(color: (songColor ?? .white).opacity(0.1), location: 1),
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -139,22 +137,23 @@ struct GlassSurface: View, Animatable {
         .placed(in: layout.pill)
     }
 
-    /// A thin light edge, invisible against the black at the top and brightest along the
-    /// bottom, where real glass catches the light.
+    /// Light caught by the edge: bright along the bottom and the lower corners, gone at the top
+    /// where the glass meets the screen's edge, with a softer second line just inside for thickness.
     private var rim: some View {
-        let height = max(layout.pill.height, 1)
-        let band = min(1, (layout.notchBand + 8) / height)
-        return LinearGradient(
+        let light = songColor ?? .white
+        let fade = LinearGradient(
             stops: [
-                .init(color: .white.opacity(0), location: 0),
-                .init(color: .white.opacity(0), location: band),
-                .init(color: .white.opacity(0.08), location: max(band, Self.fadeStart)),
-                .init(color: (songColor ?? .white).opacity(0.6), location: 1),
+                .init(color: light.opacity(0), location: 0),
+                .init(color: light.opacity(0.16), location: 0.35),
+                .init(color: light.opacity(0.7), location: 1),
             ],
             startPoint: .top,
             endPoint: .bottom
         )
-        .mask(pillShape.stroke(lineWidth: 1))
+        return ZStack {
+            fade.mask(pillShape.stroke(lineWidth: 1))
+            fade.opacity(0.25).mask(pillShape.stroke(lineWidth: 5)).mask(pillShape)
+        }
         .placed(in: layout.pill)
     }
 }

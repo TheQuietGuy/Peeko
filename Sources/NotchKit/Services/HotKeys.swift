@@ -74,6 +74,7 @@ public final class HotKeys {
             "A": kVK_ANSI_A, "B": kVK_ANSI_B, "H": kVK_ANSI_H, "L": kVK_ANSI_L, "M": kVK_ANSI_M, "N": kVK_ANSI_N,
             "O": kVK_ANSI_O, "P": kVK_ANSI_P, "Q": kVK_ANSI_Q, "R": kVK_ANSI_R, "S": kVK_ANSI_S, "U": kVK_ANSI_U, "V": kVK_ANSI_V, "W": kVK_ANSI_W, "X": kVK_ANSI_X, "Y": kVK_ANSI_Y, "Z": kVK_ANSI_Z,
             "1": kVK_ANSI_1, "2": kVK_ANSI_2, "3": kVK_ANSI_3, "4": kVK_ANSI_4, "5": kVK_ANSI_5,
+            "6": kVK_ANSI_6, "7": kVK_ANSI_7, "8": kVK_ANSI_8, "9": kVK_ANSI_9, "0": kVK_ANSI_0,
         ]
         return codes[key].map { UInt32($0) }
     }

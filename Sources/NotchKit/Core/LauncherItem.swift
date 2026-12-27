@@ -3,24 +3,29 @@ import Foundation
 /// The tiles of the launcher grid, in order, each with its keyboard shortcut (⌃⌥ + key).
 public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
     // Things you keep and plan with, a row of the grid.
+    case ask
     case files
     case clipboard
+    case grab
     case scratchpad
     case reminders
     case calendar
     case timer
-    case stopwatch
-    case countdowns
     // Sound and the Mac, the second row.
     case nowPlaying
+    case captions
     case appVolume
+    case inbox
+    case arrange
     case weather
     case keepAwake
-    case colors
-    case mirror
-    case voiceMemo
     case stats
     // Behind More.
+    case stopwatch
+    case countdowns
+    case voiceMemo
+    case mirror
+    case colors
     case visualizer
     case studio
     case arcade
@@ -55,6 +60,11 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .voiceMemo: "Voice Memo"
         case .cleaning: "Clean Keyboard"
         case .appVolume: "App Volume"
+        case .ask: "Ask"
+        case .captions: "Live Captions"
+        case .inbox: "Inbox"
+        case .grab: "Screen Grab"
+        case .arrange: "Arrange Windows"
         }
     }
 
@@ -74,6 +84,9 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .voiceMemo: "Memo"
         case .cleaning: "Clean"
         case .appVolume: "Volume"
+        case .captions: "Captions"
+        case .grab: "Grab"
+        case .arrange: "Arrange"
         default: title
         }
     }
@@ -108,6 +121,10 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .studio: .studio
         case .visualizer: .visualizer
         case .appVolume: .appVolume
+        case .ask: .ask
+        case .captions: .captions
+        case .inbox: .inbox
+        case .arrange: .arrange
         }
     }
 
@@ -136,6 +153,11 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .voiceMemo: "mic.fill"
         case .cleaning: "keyboard"
         case .appVolume: "speaker.wave.2.fill"
+        case .ask: "sparkle.magnifyingglass"
+        case .captions: "captions.bubble"
+        case .inbox: "bell"
+        case .grab: "camera.viewfinder"
+        case .arrange: "rectangle.split.2x1"
         }
     }
 
@@ -166,6 +188,11 @@ public enum LauncherItem: String, CaseIterable, Sendable, Identifiable {
         case .voiceMemo: "3"
         case .cleaning: "4"
         case .appVolume: "5"
+        case .ask: "6"
+        case .captions: "7"
+        case .inbox: "8"
+        case .grab: "9"
+        case .arrange: "0"
         }
     }
 

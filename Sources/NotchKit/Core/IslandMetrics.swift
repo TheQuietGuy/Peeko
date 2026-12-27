@@ -22,6 +22,9 @@ public enum IslandMetrics {
     public static let musicEarTrim: CGFloat = 14
     /// The line of lyrics that hangs under the compact music shape.
     public static let compactLyrics: CGFloat = 20
+    /// Two lines of captions under the notch, and the extra width each side for them.
+    public static let compactCaptions: CGFloat = 38
+    public static let compactCaptionsEar: CGFloat = 110
     /// Extra width each side while lyrics show, so most lines fit without scrolling.
     public static let compactLyricsEar: CGFloat = 36
 
@@ -78,6 +81,8 @@ public enum IslandMetrics {
         public static let calendarBody: CGFloat = 180
         /// Two rows of Stats tiles.
         public static let statsBody: CGFloat = 268
+        /// Ask, Live Captions and Inbox: a bar and a few rows to read.
+        public static let readingBody: CGFloat = 200
         /// Now and the hours on top, the week below.
         public static let weatherBody: CGFloat = 226
         /// Clipboard's search bar, added below the clips while it's open.

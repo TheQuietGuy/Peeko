@@ -211,6 +211,7 @@ public final class IslandWindowController {
             || (model.presentation == .nook(.weather) && model.weatherNeedsCity)
             || (model.presentation == .nook(.countdowns) && model.isAddingCountdown)
             || (model.presentation == .tray && model.toolbox?.needsKeyboard == true)
+            || model.presentation == .nook(.ask)
             // The studio plays from the keyboard, Musical Typing style.
             || (model.presentation == .nook(.studio) && model.studioMode.usesKeyboard))
         // The elongated Home has Notes and To-dos inline: the panel may take the keyboard, but
@@ -231,6 +232,7 @@ public final class IslandWindowController {
         }
         withObservationTracking {
             _ = isActive && model.presentation == .notes
+            _ = model.presentation == .nook(.ask)
             _ = model.isSearchingClipboard
             _ = model.presentation == .nook(.weather) && model.weatherNeedsCity
             _ = model.presentation == .nook(.countdowns) && model.isAddingCountdown

@@ -72,6 +72,11 @@ public final class IslandModel {
     /// Speakers, headphones and displays the Mac can play through, for the music view's picker.
     public let audioOutput = AudioOutputService()
     public let appVolumes: AppVolumeService
+    public let captions = LiveCaptions()
+    public let ask = AskSession()
+    public let inbox = NotificationInbox()
+    public let cards: ScriptCards
+    public let arranger = WindowArranger()
     /// Levels for the music bars, while Live music bars is on and something plays.
     public let spectrum = AudioSpectrumAnalyzer(publishEvery: 2)
     /// The Visualizer page's 32 bands, from the same measurement.
@@ -150,6 +155,7 @@ public final class IslandModel {
     public private(set) var pipReaction = Pip.Mood.happy
     /// A file is being dragged somewhere on screen, not yet near the notch: Pip looks up.
     public private(set) var isDraggingFile = false
+    @ObservationIgnored private var isGrabbing = false
     @ObservationIgnored let focusSound = FocusSound()
     public private(set) var isFileDragNear = false
     public var isDropTargeted = false
@@ -230,7 +236,8 @@ public final class IslandModel {
         todos: TodoStore = TodoStore(),
         picks: PicksStore = PicksStore(),
         aiUsage: AIUsageService? = nil,
-        appVolumes: AppVolumeService? = nil
+        appVolumes: AppVolumeService? = nil,
+        cards: ScriptCards = ScriptCards()
     ) {
         self.settings = settings
         self.picks = picks
@@ -250,6 +257,8 @@ public final class IslandModel {
         self.todos = todos
         self.aiUsage = aiUsage ?? AIUsageService(defaults: settings.defaults)
         self.appVolumes = appVolumes ?? AppVolumeService()
+        self.cards = cards
+        captions.language = settings.captionsLanguage
         focusPanelMinutes = settings.focusMinutes
 
         calendar.onReminder = { [weak self] event in
@@ -273,6 +282,7 @@ public final class IslandModel {
             guard let self, !self.tray.files.contains(where: { $0.path == url.path }) else { return }
             self.receive(.download(url))
         }
+        cards.onFinish = { [weak self] card in self?.receive(.shortcut(name: card.title, succeeded: card.outcome == .done)) }
         hotKeys.onPress = { [weak self] item in self?.open(item) }
         hotKeys.onEscape = { [weak self] in self?.collapse() }
         weather.locate = { [location] in await location.currentPlace() }
@@ -283,7 +293,7 @@ public final class IslandModel {
         updater.isBusy = { [weak self] in
             guard let self else { return false }
             return !self.agents.pending.isEmpty || self.timer.isActive || self.stopwatch.isActive || self.calls.session != nil
-                || self.memo.isRecording || self.tray.isWorking
+                || self.captions.isOn || self.memo.isRecording || self.tray.isWorking
         }
         power.onAlert = { [weak self] alert in
             guard let self else { return }
@@ -364,6 +374,8 @@ public final class IslandModel {
         if settings.remindersEnabled { reminders.start() }
         syncStatsSampling()
         syncWeather()
+        if settings.inboxEnabled { inbox.start() }
+        if settings.cardsEnabled { cards.start() }
         if settings.keyboardShortcutsEnabled { hotKeys.register() }
         updater.installsAutomatically = settings.checksForUpdates && settings.installsUpdatesAutomatically
         if settings.checksForUpdates { updater.startAutomaticChecks() }
@@ -400,6 +412,9 @@ public final class IslandModel {
         audioTap.stop()
         // Every app plays at its own volume again.
         appVolumes.stop()
+        captions.stop()
+        inbox.stop()
+        cards.stop()
         spectrum.reset()
         hotKeys.unregister()
         updater.stopAutomaticChecks()
@@ -467,6 +482,8 @@ public final class IslandModel {
         if settings.timerEnabled, stopwatch.isActive { active.insert(.stopwatch) }
         if settings.nowPlayingEnabled, nowPlaying.isActivityVisible { active.insert(.nowPlaying) }
         if settings.downloadsEnabled, !downloadProgress.items.isEmpty { active.insert(.download) }
+        if captions.isOn { active.insert(.captions) }
+        if cards.running != nil { active.insert(.card) }
         // Stats and AI usage fill the notch only when nothing else is happening.
         if active.isEmpty {
             if settings.statsEnabled { active.insert(.stats) }
@@ -674,7 +691,8 @@ public final class IslandModel {
             case .files: settings.trayEnabled
             case .scratchpad: settings.notesEnabled
             case .mirror: settings.mirrorEnabled
-            case .keepAwake, .stats, .weather, .colors, .countdowns, .arcade, .prompter, .studio, .voiceMemo, .cleaning: true
+            case .keepAwake, .stats, .weather, .colors, .countdowns, .arcade, .prompter, .studio, .voiceMemo, .cleaning, .ask, .grab, .arrange, .inbox: true
+            case .captions: LiveCaptions.isSupported
             case .visualizer: settings.nowPlayingEnabled
             case .appVolume: AppVolumeService.isSupported
             case .aiUsage: settings.aiUsageEnabled
@@ -692,6 +710,8 @@ public final class IslandModel {
         case .stats: settings.statsEnabled
         case .aiUsage: settings.aiUsageLive
         case .voiceMemo: memo.isRecording
+        case .captions: captions.isOn
+        case .inbox: inbox.unread > 0
         default: false
         }
     }
@@ -750,6 +770,11 @@ public final class IslandModel {
         case .visualizer: showTab(.visualizer)
         case .voiceMemo: toggleVoiceMemo()
         case .cleaning: cleanKeyboard()
+        case .ask: showTab(.ask)
+        case .captions: showTab(.captions)
+        case .inbox: showTab(.inbox)
+        case .arrange: showTab(.arrange)
+        case .grab: grabScreen()
         case .appVolume: if AppVolumeService.isSupported { showTab(.appVolume) }
         case .aiUsage:
             // A switch like Stats: the limit left beside the camera, and the checks behind it.
@@ -868,7 +893,7 @@ public final class IslandModel {
     /// search, where Escape belongs to the text field.
     var wantsEscape: Bool {
         expandTarget != nil && isHoveringPill && expandTarget != .notes && !isSearchingClipboard
-            && !(expandTarget == .nook(.weather) && weatherNeedsCity) && !isAddingCountdown
+            && !(expandTarget == .nook(.weather) && weatherNeedsCity) && !isAddingCountdown && expandTarget != .nook(.ask)
             && !(expandTarget == .tray && toolbox?.needsKeyboard == true)
     }
 
@@ -999,6 +1024,8 @@ public final class IslandModel {
         let target: ExpandTarget = switch target {
         case .activity(.stats): .nook(.stats)
         case .activity(.aiUsage): .nook(.aiUsage)
+        case .activity(.captions): .nook(.captions)
+        case .activity(.card): .nook(.inbox)
         default: target
         }
         cancelReveal()
@@ -1049,7 +1076,9 @@ public final class IslandModel {
             try? await Task.sleep(for: .milliseconds(900))
             guard !Task.isCancelled, let self else { return }
             self.collapseTask = nil
-            if !self.isHoveringPill, !self.isTypingInNook {
+            // What you're typing isn't lost because the pointer drifted off.
+            let isTyping = self.isTypingInNook || self.isAddingCountdown || (self.expandTarget == .nook(.ask) && !self.ask.query.isEmpty)
+            if !self.isHoveringPill, !isTyping {
                 self.collapse()
             }
         }
@@ -1445,7 +1474,7 @@ public final class IslandModel {
         guard let tab = presentation.homeTab else { return }
         let pages: [LauncherItem?] = [nil] + featureShortcuts
         let here = stripPosition(tab)
-        let stops = pages.indices.filter { pages[$0] != .keepAwake }
+        let stops = pages.indices.filter { ![.keepAwake, .grab].contains(pages[$0]) }
         guard let next = forward ? stops.first(where: { $0 > here }) : stops.last(where: { $0 < here }) else { return }
         Haptics.perform(enabled: settings.hapticsEnabled)
         if let item = pages[next] { open(item) } else { showTab(.home) }
@@ -1460,6 +1489,8 @@ public final class IslandModel {
         if tab == .tray { tray.pruneMissing() }
         if tab == .mirror { camera.refresh() }
         if tab == .weather { weather.refreshIfStale() }
+        if tab == .ask { ask.loadApps() }
+        if tab == .inbox, settings.inboxEnabled { inbox.start() }
         // Editing belongs to the grid; going anywhere else ends it, and so does reopening the grid.
         isEditingShortcuts = false
         expand(ExpandTarget(tab))
@@ -1557,7 +1588,6 @@ public final class IslandModel {
         return NSPasteboard.general.writeObjects([image])
     }
 
-    /// Tells ListenBrainz about each song, when it's connected.
     /// Pick up where you left off: on while it's switched on, and calls count as a break.
     private func observePickUp() {
         if settings.pickUpEnabled { pickUp.start() } else { pickUp.stop() }
@@ -1576,6 +1606,7 @@ public final class IslandModel {
         }
     }
 
+    /// Tells ListenBrainz about each song, when it's connected.
     private func observeScrobbles() {
         listenBrainz.update(settings.nowPlayingEnabled ? nowPlaying.info : nil)
         withObservationTracking {
@@ -1737,7 +1768,6 @@ public final class IslandModel {
         if studio.isRunning { studio.stopSoon() }
     }
 
-    /// One press starts a voice memo, the next saves it and puts it in the tray.
     /// Locks the keyboard for a minute so it can be wiped. Needs Accessibility access.
     func cleanKeyboard() {
         // Something needs an answer first; its alert would cover the Unlock button.
@@ -1772,9 +1802,10 @@ public final class IslandModel {
         }
     }
 
+    /// One press starts a voice memo, the next saves it and puts it in the tray.
     public func toggleVoiceMemo() {
         if memo.isRecording {
-            if let url = memo.stop() { addToTray([url]) }
+            if let url = memo.stop() { keepFile(url) }
             return
         }
         Task { @MainActor in
@@ -1789,6 +1820,55 @@ public final class IslandModel {
                 }
             }
         }
+    }
+
+    /// Shows a file Peeko made: in the tray, or in Finder when the tray is switched off.
+    func keepFile(_ url: URL) {
+        if settings.trayEnabled { addToTray([url]) } else { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+    }
+
+    /// Drag over part of the screen: the picture goes to the tray, or only its text to the clipboard.
+    public func grabScreen(textOnly: Bool = false) {
+        guard !isGrabbing else { return }
+        // Without it macOS hands over a picture of the bare desktop. Asking opens System Settings.
+        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else { return }
+        isGrabbing = true
+        collapse()
+        Task {
+            let folder = textOnly ? FileManager.default.temporaryDirectory : ScreenGrab.folder
+            let picture = await ScreenGrab.area(to: folder)
+            isGrabbing = false
+            guard let picture else { return }
+            guard textOnly else { return keepFile(picture) }
+            let text = await TextRecognizer.text(in: (try? Data(contentsOf: picture)) ?? Data())
+            try? FileManager.default.removeItem(at: picture)
+            if let text { copy(text) }
+            receive(.shortcut(name: text == nil ? String(localized: "Read text") : String(localized: "Text copied"), succeeded: text != nil))
+        }
+    }
+
+    /// Does what was picked in Ask.
+    public func run(_ offer: AskOffer) {
+        Haptics.perform(enabled: settings.hapticsEnabled)
+        switch offer {
+        case .result(_, let answer): copy(answer); ask.finish(String(localized: "Copied \(answer)"))
+        case .timer(let seconds): ask.reset(); startTimer(seconds); collapse()
+        case .focus: ask.reset(); startSession(.focus); collapse()
+        case .todo(let title): ask.finish(todos.add(title) ? String(localized: "Added to your to-dos") : String(localized: "Your to-do list is full. Tick something off first."))
+        case .note(let text): notes.append(text); ask.finish(String(localized: "Added to Notes"))
+        case .tool(let item): ask.reset(); open(item)
+        case .app(let app): ask.reset(); collapse(); NSWorkspace.shared.open(app.url)
+        case .file(let url): ask.reset(); collapse(); NSWorkspace.shared.open(url)
+        case .clip(let entry): clipboard.copy(entry); ask.finish(String(localized: "Copied"))
+        case .grabText: ask.reset(); grabScreen(textOnly: true)
+        case .question(let text): ask.ask(text)
+        }
+    }
+
+    /// Saves what was said as a text file beside the voice memos.
+    public func saveTranscript() {
+        guard let url = try? captions.save(to: memo.folder) else { NSSound.beep(); return }
+        keepFile(url)
     }
 
     /// Starts or stops the generative ambient music: soft notes from the pentatonic scale of the
@@ -1851,6 +1931,9 @@ public final class IslandModel {
             _ = settings.installsUpdatesAutomatically
             _ = settings.aiUsageEnabled
             _ = settings.aiUsageInNotch
+            _ = settings.inboxEnabled
+            _ = settings.cardsEnabled
+            _ = settings.captionsLanguage
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -1895,6 +1978,9 @@ public final class IslandModel {
                 } else {
                     self.clipboard.stop()
                 }
+                if self.settings.inboxEnabled { self.inbox.start() } else { self.inbox.stop(); self.inbox.clear() }
+                if self.settings.cardsEnabled { self.cards.start() } else { self.cards.stop() }
+                self.captions.language = self.settings.captionsLanguage
                 self.syncAIUsageRefreshes()
                 if !self.settings.aiUsageLive, case .nook(.aiUsage) = self.expandTarget { self.collapse() }
                 self.observeSettings()

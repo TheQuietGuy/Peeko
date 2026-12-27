@@ -389,7 +389,7 @@ struct AppearanceSettingsView: View {
                 Text("Theme")
             } footer: {
                 Text(settings.appearance.theme == .glass
-                    ? "Frosted glass that blurs what’s behind it, with softer, springier motion. The part around the camera stays black. More tint is easier to read over bright windows."
+                    ? "Clear glass: what’s behind shows through, softly blurred, with softer, springier motion. Closed, it’s the plain black notch. More tint is easier to read over bright windows. Reduce Transparency in System Settings makes it solid."
                     : settings.appearance.theme == .glyph
                     ? "Monochrome, like an LED display: pure black with a faint grid of unlit dots once it opens. Big numbers and the music bars light up in dots, red is kept for what's urgent, and it moves with precision. At rest it's still just the notch."
                     : settings.appearance.theme == .neon
@@ -1075,6 +1075,8 @@ struct HomeSettingsView: View {
                         .disabled(settings.weatherUsesLocation)
                 }
                 IconToggle(title: "Finished downloads", detail: "A heads-up when a file lands in Downloads. macOS asks for access once", symbol: "arrow.down.circle.fill", color: .blue, isOn: $settings.downloadsEnabled)
+                IconToggle(title: "Inbox", detail: "Keeps notifications after their banner goes, in memory until you clear them or quit. Needs Accessibility access", symbol: "bell.fill", color: .red, isOn: $settings.inboxEnabled)
+                IconToggle(title: "Script cards", detail: "A script can show its progress in the notch by writing a JSON file to Peeko's Cards folder. Cards can't run anything", symbol: "bolt.fill", color: .blue, isOn: $settings.cardsEnabled)
                 IconToggle(title: "Mirror", detail: "A quick camera preview before calls", symbol: "person.crop.square.fill", color: .purple, isOn: $settings.mirrorEnabled)
                 IconToggle(title: "Stats", detail: "Memory and CPU beside the camera when nothing else is on, plus disk and network in the grid", symbol: "gauge.with.dots.needle.33percent", color: .green, isOn: $settings.statsEnabled)
             } header: {
@@ -1509,15 +1511,14 @@ private struct MiniGlass<S: Shape>: View {
     let camera: Double
 
     var body: some View {
-        let bottom = 0.08 + 0.5 * tint
+        let depth = GlassSurface.smokeDepth(tint: tint, solid: false)
         ZStack {
-            MiniScreen<EmptyView>.wallpaper.blur(radius: 6)
-            Color.white.opacity(0.10)
+            MiniScreen<EmptyView>.wallpaper.blur(radius: 3)
             LinearGradient(stops: [
                 .init(color: .black, location: 0),
                 .init(color: .black, location: camera),
-                .init(color: .black.opacity(0.93), location: 0.6),
-                .init(color: .black.opacity(bottom), location: 1),
+                .init(color: .black.opacity(depth), location: min(camera + 0.2, 0.95)),
+                .init(color: .black.opacity(depth), location: 1),
             ], startPoint: .top, endPoint: .bottom)
             LinearGradient(stops: [
                 .init(color: .white.opacity(0), location: 0.8),
